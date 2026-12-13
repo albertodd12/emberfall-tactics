@@ -1,0 +1,166 @@
+// render-board.js — the island battlefield: textured terrain, water, bridge,
+// forest, hills, ruins and the Drowned Bell, with move / range overlays.
+import { BOARD_X, BOARD_Y, COLS, ROWS, TILE_W, TILE_H, COLORS, hashNoise, tileRect } from './config.js';
+import { terrainChar } from './maps.js';
+
+export function drawBackdrop(ctx, t) {
+  const g = ctx.createLinearGradient(0, 0, 0, 720);
+  g.addColorStop(0, '#1b2a4a'); g.addColorStop(0.55, '#132238'); g.addColorStop(1, '#0b1220');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, 1280, 720);
+  for (let i = 0; i < 70; i++) { // drifting embers
+    const x = (hashNoise(i, 3) * 1280 + t * 0.008 * (1 + hashNoise(i, 4))) % 1280;
+    const y = (hashNoise(i, 5) * 720 - t * 0.012) % 720;
+    ctx.fillStyle = `rgba(255,${150 + (i % 60)},60,${0.12 + hashNoise(i, 6) * 0.3})`;
+    ctx.beginPath(); ctx.arc(x, y < 0 ? y + 720 : y, 1.4 + hashNoise(i, 7) * 2, 0, 7); ctx.fill();
+  }
+  // island drop shadow
+  ctx.fillStyle = 'rgba(0,0,0,0.45)';
+  roundRect(ctx, BOARD_X - 8, BOARD_Y + 14, COLS * TILE_W + 16, ROWS * TILE_H + 16, 18); ctx.fill();
+}
+export function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+
+const BASE = { '.': ['#4d7c46', '#557f4b'], F: ['#2e5d3a', '#356843'], H: ['#8a6b42', '#94744a'],
+  '~': ['#1d4e6e', '#21587c'], '=': ['#8a6844', '#94704a'], R: ['#6b6f66', '#74786e'],
+  B: ['#7a6a4a', '#857452'], S: ['#6e5a3a', '#786442'] };
+
+export function drawTerrain(ctx, state, t) {
+  for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+    const c = terrainChar(state.map, x, y);
+    const { px, py } = tileRect(x, y);
+    const [a, b] = BASE[c] ?? BASE['.'];
+    const g = ctx.createLinearGradient(px, py, px, py + TILE_H);
+    g.addColorStop(0, b); g.addColorStop(1, a);
+    ctx.fillStyle = g; ctx.fillRect(px, py, TILE_W, TILE_H);
+    // texture speckles
+    for (let i = 0; i < 7; i++) {
+      ctx.fillStyle = hashNoise(x, y, i) > 0.5 ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.10)';
+      ctx.fillRect(px + hashNoise(x, y, i + 20) * (TILE_W - 5), py + hashNoise(x, y, i + 40) * (TILE_H - 4), 4, 3);
+    }
+    if (c === '~') drawWater(ctx, px, py, x, y, t);
+    if (c === '=') drawBridge(ctx, px, py);
+    if (c === 'H') drawHill(ctx, px, py, x, y);
+    if (c === 'F') drawForest(ctx, px, py, x, y);
+    if (c === 'R') drawRuins(ctx, px, py, x, y);
+    if (c === 'S') drawShrine(ctx, px, py, t);
+    if (c === 'B') drawBell(ctx, px, py, t);
+    ctx.strokeStyle = 'rgba(10,18,30,0.35)'; ctx.lineWidth = 1;
+    ctx.strokeRect(px + 0.5, py + 0.5, TILE_W - 1, TILE_H - 1);
+  }
+  ctx.strokeStyle = '#f2c14e'; ctx.lineWidth = 3;
+  roundRect(ctx, BOARD_X - 2, BOARD_Y - 2, COLS * TILE_W + 4, ROWS * TILE_H + 4, 10); ctx.stroke();
+}
+function drawWater(ctx, px, py, x, y, t) {
+  ctx.strokeStyle = 'rgba(160,225,255,0.55)'; ctx.lineWidth = 2;
+  for (let i = 0; i < 3; i++) {
+    const yy = py + 14 + i * 16 + Math.sin(t / 500 + x + i) * 2;
+    ctx.beginPath(); ctx.moveTo(px + 8, yy);
+    ctx.quadraticCurveTo(px + TILE_W / 2, yy - 5, px + TILE_W - 8, yy); ctx.stroke();
+  }
+}
+function drawBridge(ctx, px, py) {
+  ctx.fillStyle = '#a37c50';
+  for (let i = 0; i < 5; i++) ctx.fillRect(px + 3 + i * 13, py + 6, 10, TILE_H - 12);
+  ctx.fillStyle = '#6e4f2e'; ctx.fillRect(px, py + 4, TILE_W, 6); ctx.fillRect(px, py + TILE_H - 10, TILE_W, 6);
+}
+function drawHill(ctx, px, py, x, y) {
+  ctx.fillStyle = 'rgba(0,0,0,0.18)';
+  ctx.beginPath(); ctx.moveTo(px + 6, py + TILE_H - 8); ctx.lineTo(px + TILE_W / 2, py + 12);
+  ctx.lineTo(px + TILE_W - 6, py + TILE_H - 8); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = 'rgba(255,240,200,0.5)';
+  ctx.beginPath(); ctx.moveTo(px + TILE_W / 2 - 9, py + 24); ctx.lineTo(px + TILE_W / 2, py + 12);
+  ctx.lineTo(px + TILE_W / 2 + 9, py + 24); ctx.closePath(); ctx.fill();
+  if (hashNoise(x, y, 9) > 0.4) { ctx.fillStyle = '#5d4a30'; ctx.fillRect(px + 12, py + TILE_H - 18, 9, 7); }
+}
+function drawForest(ctx, px, py, x, y) {
+  for (let i = 0; i < 3; i++) {
+    const tx = px + 14 + i * 20 + hashNoise(x, y, i) * 6, ty = py + TILE_H - 10 - (i % 2) * 8;
+    ctx.fillStyle = 'rgba(0,0,0,0.3)';
+    ctx.beginPath(); ctx.ellipse(tx, ty + 3, 13, 4, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#4a3520'; ctx.fillRect(tx - 2, ty - 12, 4, 12);
+    for (let j = 0; j < 3; j++) {
+      ctx.fillStyle = ['#1e4d2e', '#27653c', '#2f7a47'][j];
+      const w = 26 - j * 6, top = ty - 34 + j * 9;
+      ctx.beginPath(); ctx.moveTo(tx - w / 2, top + 16); ctx.lineTo(tx, top); ctx.lineTo(tx + w / 2, top + 16);
+      ctx.closePath(); ctx.fill();
+    }
+  }
+}
+function drawRuins(ctx, px, py, x, y) {
+  ctx.fillStyle = 'rgba(0,0,0,0.25)';
+  ctx.beginPath(); ctx.ellipse(px + TILE_W / 2, py + TILE_H - 9, 26, 6, 0, 0, 7); ctx.fill();
+  for (const [ox, h] of [[14, 34], [34, 22], [52, 40]]) {
+    const g = ctx.createLinearGradient(px + ox, 0, px + ox + 10, 0);
+    g.addColorStop(0, '#9aa093'); g.addColorStop(1, '#5f6459');
+    ctx.fillStyle = g; ctx.fillRect(px + ox, py + TILE_H - 10 - h, 10, h);
+    ctx.fillStyle = '#b6bcae'; ctx.fillRect(px + ox - 2, py + TILE_H - 14 - h, 14, 5);
+  }
+  ctx.fillStyle = '#7c8174'; ctx.fillRect(px + 8, py + TILE_H - 14, 22, 7);
+}
+function drawShrine(ctx, px, py, t) {
+  const cx = px + TILE_W / 2, cy = py + TILE_H / 2;
+  const glow = 0.5 + Math.sin(t / 300) * 0.2;
+  const g = ctx.createRadialGradient(cx, cy, 2, cx, cy, 30);
+  g.addColorStop(0, `rgba(255,190,80,${glow})`); g.addColorStop(1, 'rgba(255,190,80,0)');
+  ctx.fillStyle = g; ctx.fillRect(px, py, TILE_W, TILE_H);
+  ctx.fillStyle = '#3a2c18'; ctx.fillRect(cx - 12, cy + 8, 24, 10);
+  ctx.fillStyle = '#ff9d3c';
+  ctx.beginPath(); ctx.moveTo(cx, cy - 20); ctx.quadraticCurveTo(cx + 11, cy - 2, cx, cy + 9);
+  ctx.quadraticCurveTo(cx - 11, cy - 2, cx, cy - 20); ctx.fill();
+  ctx.fillStyle = '#ffe9a8';
+  ctx.beginPath(); ctx.moveTo(cx, cy - 9); ctx.quadraticCurveTo(cx + 6, cy, cx, cy + 8);
+  ctx.quadraticCurveTo(cx - 6, cy, cx, cy - 9); ctx.fill();
+}
+function drawBell(ctx, px, py, t) {
+  const cx = px + TILE_W / 2;
+  const g = ctx.createRadialGradient(cx, py + 26, 2, cx, py + 26, 42);
+  g.addColorStop(0, 'rgba(255,220,120,0.55)'); g.addColorStop(1, 'rgba(255,220,120,0)');
+  ctx.fillStyle = g; ctx.fillRect(px - 8, py - 8, TILE_W + 16, TILE_H + 16);
+  ctx.fillStyle = '#4a3520'; ctx.fillRect(px + 8, py + 4, 7, TILE_H - 8); ctx.fillRect(px + TILE_W - 15, py + 4, 7, TILE_H - 8);
+  ctx.fillRect(px + 4, py + 2, TILE_W - 8, 8);
+  const sway = Math.sin(t / 700) * 3;
+  const bg = ctx.createLinearGradient(cx - 16, 0, cx + 16, 0);
+  bg.addColorStop(0, '#8a6d1f'); bg.addColorStop(0.45, '#ffd24d'); bg.addColorStop(1, '#8a6d1f');
+  ctx.fillStyle = bg;
+  ctx.beginPath();
+  ctx.moveTo(cx - 7 + sway, py + 12); ctx.quadraticCurveTo(cx - 17 + sway, py + 30, cx - 18 + sway, py + 42);
+  ctx.lineTo(cx + 18 + sway, py + 42); ctx.quadraticCurveTo(cx + 17 + sway, py + 30, cx + 7 + sway, py + 12);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#5d4a10'; ctx.fillRect(cx - 19 + sway, py + 42, 38, 5);
+  ctx.beginPath(); ctx.arc(cx + sway, py + 51, 5, 0, 7); ctx.fill();
+}
+
+export function drawOverlays(ctx, state, t) {
+  const pulse = 0.75 + Math.sin(t / 220) * 0.25;
+  if ((state.mode === 'move' || state.mode === 'ability') && state.rangeTiles) {
+    for (const { x, y } of state.rangeTiles) {
+      const { px, py } = tileRect(x, y);
+      ctx.fillStyle = state.mode === 'ability' && state.selected?.key === 'cleric' ? COLORS.heal : COLORS.range;
+      ctx.fillRect(px + 2, py + 2, TILE_W - 4, TILE_H - 4);
+    }
+  }
+  if (state.mode === 'move' && state.reach) {
+    for (const k of state.reach.dist.keys()) {
+      const [x, y] = k.split(',').map(Number);
+      const { px, py } = tileRect(x, y);
+      ctx.fillStyle = COLORS.move; ctx.fillRect(px + 2, py + 2, TILE_W - 4, TILE_H - 4);
+      ctx.strokeStyle = `rgba(140,240,255,${pulse})`; ctx.lineWidth = 2;
+      ctx.strokeRect(px + 3, py + 3, TILE_W - 6, TILE_H - 6);
+    }
+  }
+  if (state.hoverPath) {
+    ctx.fillStyle = '#ffffff';
+    for (const p of state.hoverPath) {
+      const { px, py } = tileRect(p.x, p.y);
+      ctx.beginPath(); ctx.arc(px + TILE_W / 2, py + TILE_H / 2, 5, 0, 7); ctx.fill();
+    }
+  }
+  if (state.cursor) {
+    const { px, py } = tileRect(state.cursor.x, state.cursor.y);
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3;
+    ctx.strokeRect(px + 2, py + 2, TILE_W - 4, TILE_H - 4);
+  }
+}
