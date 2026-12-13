@@ -142,6 +142,22 @@ function useAbility(hero, tile) {
     floater(hero, '🧱 STONE WALL', '#ffe9a8', 24); sfx.select();
     log(`Maren raises a Stone Wall below her (${raised} tiles) — no flanking through it!`);
     done();
+  } else if (hero.key === 'assassin') {
+    if (!tile) {
+      state.mode = 'ability';
+      state.rangeTiles = [];
+      for (let y = 0; y < 9; y++) for (let x = 0; x < 12; x++) {
+        const besideEnemy = state.units.some(u => u.alive && u.team === 'enemy' && manhattan(u, { x, y }) === 1);
+        if (besideEnemy && manhattan(hero, { x, y }) <= 5 && terrainChar(state.map, x, y) !== '~'
+          && !unitAt(x, y) && !state.walls.has(x + ',' + y)) state.rangeTiles.push({ x, y });
+      }
+      log('Vex melts into shadow — click a violet tile beside an enemy to Shadowstep.');
+    } else if (state.rangeTiles?.some(p => p.x === tile.x && p.y === tile.y)) {
+      hero.x = tile.x; hero.y = tile.y; snapPixels();
+      floater(hero, '◈ SHADOWSTEP', '#ff4d8d', 24); sfx.move();
+      log('Vex Shadowsteps beside the enemy — flank them for an ambush!');
+      done();
+    } else log('Shadowstep needs an empty tile beside an enemy, within 5 tiles.');
   } else if (!tile) {
     state.mode = 'ability';
     state.rangeTiles = attackTiles({ ...hero, range: hero.key === 'archer' ? [2, 4] : hero.key.startsWith('spear') ? [1, 2] : [1, 1] });

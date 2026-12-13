@@ -74,9 +74,27 @@ function cloak(ctx, u, wTop, wBot, h) {
   ctx.lineTo(wBot - 3, 23); ctx.quadraticCurveTo(wBot, 4, wTop, -h);
   ctx.quadraticCurveTo(0, -h - 7, -wTop, -h); ctx.fill();
   ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.strokeStyle = 'rgba(0,0,0,0.32)'; ctx.lineWidth = 1.8; // cloth folds
+  for (const fx of [-0.55, -0.2, 0.25, 0.6]) {
+    ctx.beginPath(); ctx.moveTo(fx * wTop, -h + 8);
+    ctx.quadraticCurveTo(fx * wBot, 6, fx * wBot * 0.92, 21); ctx.stroke();
+  }
+  ctx.strokeStyle = 'rgba(255,246,220,0.55)'; ctx.lineWidth = 2.2; // warm rim light, NW sun
+  ctx.beginPath(); ctx.moveTo(-wTop, -h + 2);
+  ctx.quadraticCurveTo(-wBot, 4, -wBot + 3, 21); ctx.stroke();
+  ctx.fillStyle = '#3a2a18'; ctx.fillRect(-wTop - 1, 2, (wTop + 1) * 2, 5); // belt
+  ctx.fillStyle = '#f2c14e'; ctx.fillRect(-3, 2, 6, 5); // buckle
+  ctx.strokeStyle = u.cloak; ctx.lineWidth = 6; ctx.lineCap = 'round'; // arms
+  ctx.beginPath(); ctx.moveTo(-wTop + 1, -h + 7); ctx.lineTo(-wBot - 3, 4); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(wTop - 1, -h + 7); ctx.lineTo(wBot + 3, 4); ctx.stroke();
+  ctx.lineCap = 'butt';
 }
 function head(ctx, skin = '#f0c8a0') {
-  ctx.fillStyle = skin; ctx.beginPath(); ctx.arc(0, -26, 9, 0, 7); ctx.fill();
+  const g = ctx.createRadialGradient(-3, -30, 1, 0, -26, 10);
+  g.addColorStop(0, '#ffe2c4'); g.addColorStop(0.55, skin); g.addColorStop(1, '#b98a5e');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, -26, 9, 0, 7); ctx.fill();
+  ctx.fillStyle = 'rgba(160,90,70,0.35)'; // cheeks
+  ctx.beginPath(); ctx.arc(-5.5, -22, 2.2, 0, 7); ctx.arc(5.5, -22, 2.2, 0, 7); ctx.fill();
   ctx.fillStyle = '#20242e';
   ctx.beginPath(); ctx.arc(-3.2, -26, 1.4, 0, 7); ctx.arc(3.2, -26, 1.4, 0, 7); ctx.fill();
 }
@@ -153,6 +171,33 @@ function drawFigure(ctx, u) {
     ctx.beginPath(); ctx.arc(-16, -4, 11, 0, 7); ctx.fill();
     ctx.strokeStyle = '#f2c14e'; ctx.lineWidth = 2.4; ctx.stroke();
     ctx.fillStyle = '#f2c14e'; ctx.beginPath(); ctx.arc(-16, -4, 3.6, 0, 7); ctx.fill();
+  } else if (u.key === 'assassin') {
+    // smoke wisps trailing the Shadowstep
+    ctx.strokeStyle = 'rgba(200,120,255,0.55)'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+    for (const [ox, oy] of [[-20, 14], [-25, 4], [20, 16]]) {
+      ctx.beginPath(); ctx.moveTo(ox, oy);
+      ctx.quadraticCurveTo(ox - 8, oy - 8, ox - 3, oy - 16); ctx.stroke();
+    }
+    ctx.lineCap = 'butt';
+    cloak(ctx, u, 10, 15, 15);
+    ctx.fillStyle = '#1c0b24'; // deep hood, pointed
+    ctx.beginPath(); ctx.moveTo(-12, -18); ctx.quadraticCurveTo(-13, -38, 0, -44);
+    ctx.quadraticCurveTo(13, -38, 12, -18); ctx.quadraticCurveTo(0, -11, -12, -18); ctx.fill();
+    ctx.strokeStyle = '#ff4d8d'; ctx.lineWidth = 2.4; // hood trim
+    ctx.beginPath(); ctx.moveTo(-12, -18); ctx.quadraticCurveTo(0, -11, 12, -18); ctx.stroke();
+    head(ctx, '#e8c8b0');
+    ctx.fillStyle = '#14081c'; ctx.fillRect(-9, -23, 18, 7); // face veil, eyes only
+    ctx.fillStyle = '#ff4d8d';
+    ctx.beginPath(); ctx.arc(-3.4, -26.5, 1.7, 0, 7); ctx.arc(3.4, -26.5, 1.7, 0, 7); ctx.fill();
+    // curved twin daggers, reverse grip
+    for (const dir of [-1, 1]) {
+      ctx.strokeStyle = '#e8f0fa'; ctx.lineWidth = 3.6;
+      ctx.beginPath(); ctx.moveTo(dir * 15, 2);
+      ctx.quadraticCurveTo(dir * 27, -4, dir * 29, -18); ctx.stroke();
+      ctx.strokeStyle = '#ff4d8d'; ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.moveTo(dir * 12, 6); ctx.lineTo(dir * 16, -1); ctx.stroke();
+    }
+    ctx.fillStyle = '#ff4d8d'; ctx.beginPath(); ctx.arc(0, -6, 3.2, 0, 7); ctx.fill(); // clasp gem
   } else if (u.key === 'husk') {
     cloak(ctx, u, 12, 17, 15);
     ctx.fillStyle = '#2a2f3a'; ctx.beginPath(); ctx.arc(0, -25, 10, 0, 7); ctx.fill();
@@ -160,6 +205,12 @@ function drawFigure(ctx, u) {
     ctx.beginPath(); ctx.arc(-3.5, -26, 2, 0, 7); ctx.arc(3.5, -26, 2, 0, 7); ctx.fill();
     ctx.strokeStyle = '#c8ccd4'; ctx.lineWidth = 3.4;
     ctx.beginPath(); ctx.moveTo(14, -4); ctx.lineTo(27, -20); ctx.stroke();
+    ctx.fillStyle = '#e8dcc0'; // jagged teeth + claws
+    for (const tx of [-5, -1.5, 2, 5.5]) { ctx.beginPath();
+      ctx.moveTo(tx - 1.6, -19); ctx.lineTo(tx, -14.5); ctx.lineTo(tx + 1.6, -19); ctx.closePath(); ctx.fill(); }
+    ctx.strokeStyle = '#e8dcc0'; ctx.lineWidth = 2.4;
+    for (const dir of [-1, 1]) for (let i = 0; i < 3; i++) {
+      ctx.beginPath(); ctx.moveTo(dir * 15, 2 + i * 3); ctx.lineTo(dir * (23 + i * 2), 8 + i * 3); ctx.stroke(); }
   } else if (u.key === 'spitter') {
     cloak(ctx, u, 11, 18, 14);
     ctx.fillStyle = '#571d33'; ctx.beginPath(); ctx.arc(0, -24, 11, 0, 7); ctx.fill();
@@ -176,6 +227,9 @@ function drawFigure(ctx, u) {
     ctx.beginPath(); ctx.moveTo(10, -32); ctx.quadraticCurveTo(24, -42, 22, -54); ctx.stroke();
     ctx.fillStyle = '#ff4030';
     ctx.beginPath(); ctx.arc(-4, -27, 2.4, 0, 7); ctx.arc(4, -27, 2.4, 0, 7); ctx.fill();
+    ctx.fillStyle = '#e8dcc0'; // underbite fangs
+    for (const tx of [-6, 6]) { ctx.beginPath();
+      ctx.moveTo(tx - 2, -16); ctx.lineTo(tx, -22); ctx.lineTo(tx + 2, -16); ctx.closePath(); ctx.fill(); }
     ctx.fillStyle = '#241820'; // pauldrons
     ctx.beginPath(); ctx.arc(-17, -14, 9, 0, 7); ctx.arc(17, -14, 9, 0, 7); ctx.fill();
     ctx.strokeStyle = '#c8ccd4'; ctx.lineWidth = 6; // great maul

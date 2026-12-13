@@ -23,7 +23,7 @@ export function roundRect(ctx, x, y, w, h, r) {
   ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
 }
 
-const BASE = { '.': ['#4d7c46', '#557f4b'], F: ['#2e5d3a', '#356843'], H: ['#8a6b42', '#94744a'],
+const BASE = { '.': ['#4a7744', '#527d49'], F: ['#2c5a38', '#336341'], H: ['#866842', '#90704a'],
   '~': ['#1d4e6e', '#21587c'], '=': ['#8a6844', '#94704a'], R: ['#6b6f66', '#74786e'],
   B: ['#7a6a4a', '#857452'], S: ['#6e5a3a', '#786442'] };
 
@@ -43,6 +43,35 @@ export function drawTerrain(ctx, state, t) {
     for (let i = 0; i < 7; i++) {
       ctx.fillStyle = hashNoise(x, y, i) > 0.5 ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.10)';
       ctx.fillRect(px + hashNoise(x, y, i + 20) * (TILE_W - 5), py + hashNoise(x, y, i + 40) * (TILE_H - 4), 4, 3);
+    }
+    { // sunlight from the north-west + organic ground patches (no flat checker)
+      const lg = ctx.createLinearGradient(px, py, px + TILE_W, py + TILE_H);
+      lg.addColorStop(0, 'rgba(255,244,200,0.13)'); lg.addColorStop(0.55, 'rgba(255,255,255,0)');
+      lg.addColorStop(1, 'rgba(6,20,10,0.16)');
+      ctx.fillStyle = lg; ctx.fillRect(px, py, TILE_W, TILE_H);
+      for (let i = 0; i < 4; i++) {
+        ctx.fillStyle = hashNoise(x, y, i + 200) > 0.5 ? 'rgba(24,54,26,0.20)' : 'rgba(150,180,90,0.13)';
+        ctx.beginPath();
+        ctx.ellipse(px + 10 + hashNoise(x, y, i + 210) * 48, py + 10 + hashNoise(x, y, i + 220) * 40,
+          9 + hashNoise(x, y, i + 230) * 13, 5 + hashNoise(x, y, i + 240) * 6, hashNoise(x, y, i + 250), 0, 7);
+        ctx.fill();
+      }
+      if ((y === 1 || y === 4) && c !== '~' && c !== '=') { // worn dirt road to each bridge
+        ctx.fillStyle = 'rgba(146,112,70,0.55)';
+        ctx.beginPath(); ctx.ellipse(px + TILE_W / 2, py + TILE_H / 2, TILE_W / 2, 13, 0, 0, 7); ctx.fill();
+        ctx.fillStyle = 'rgba(96,72,42,0.35)';
+        for (let i = 0; i < 6; i++) ctx.fillRect(px + 6 + hashNoise(x, y, i + 260) * 54, py + 24 + hashNoise(x, y, i + 270) * 12, 5, 3);
+      }
+      if (c !== '~' && (terrainChar(state.map, x - 1, y) === '~' || terrainChar(state.map, x + 1, y) === '~')) {
+        const east = terrainChar(state.map, x + 1, y) === '~'; // sandy, stony riverbank
+        const bg = ctx.createLinearGradient(east ? px + TILE_W - 16 : px + 16, 0, east ? px + TILE_W : px, 0);
+        bg.addColorStop(0, 'rgba(194,164,110,0)'); bg.addColorStop(1, 'rgba(194,164,110,0.75)');
+        ctx.fillStyle = bg; ctx.fillRect(east ? px + TILE_W - 16 : px, py, 16, TILE_H);
+        ctx.fillStyle = 'rgba(90,96,104,0.8)';
+        for (let i = 0; i < 4; i++) { ctx.beginPath();
+          ctx.ellipse((east ? px + TILE_W - 6 : px + 6) + (hashNoise(x, y, i + 280) - 0.5) * 6,
+            py + 8 + i * 14 + hashNoise(x, y, i + 290) * 6, 4.5, 3, 0, 0, 7); ctx.fill(); }
+      }
     }
     if (c === '.' || c === 'F') { // grass blades + flowers
       ctx.strokeStyle='rgba(20,60,30,0.55)'; ctx.lineWidth=1.6;
@@ -70,6 +99,13 @@ function drawWater(ctx, px, py, x, y, t) {
   ctx.fillStyle = 'rgba(230,250,255,0.75)'; // foam at the banks
   for (let i = 0; i < 5; i++) { const fy = py + 6 + i * 12 + Math.sin(t / 420 + i + y) * 2;
     ctx.beginPath(); ctx.ellipse(px + (x === 5 ? 4 : TILE_W - 4), fy, 5, 2.4, 0, 0, 7); ctx.fill(); }
+  ctx.fillStyle = 'rgba(190,230,255,0.20)'; // sky reflection column
+  ctx.fillRect(px + TILE_W * 0.38, py, TILE_W * 0.24, TILE_H);
+  ctx.strokeStyle = 'rgba(220,250,255,0.5)'; ctx.lineWidth = 1.4; // caustics
+  for (let i = 0; i < 4; i++) {
+    const cx = px + 10 + hashNoise(x, y, i + 300) * 46, cy = py + 8 + hashNoise(x, y, i + 310) * 44;
+    ctx.beginPath(); ctx.arc(cx, cy, 5 + hashNoise(x, y, i + 320) * 5, 0.3, 2.4); ctx.stroke();
+  }
   ctx.strokeStyle = 'rgba(160,225,255,0.55)'; ctx.lineWidth = 2;
   for (let i = 0; i < 3; i++) {
     const yy = py + 14 + i * 16 + Math.sin(t / 500 + x + i) * 2;
@@ -84,6 +120,12 @@ function drawBridge(ctx, px, py) {
   ctx.fillStyle = dg; ctx.fillRect(px, py + 7, TILE_W, TILE_H - 14); // deck
   ctx.strokeStyle = 'rgba(60,40,18,0.65)'; ctx.lineWidth = 2; // plank seams across the crossing
   for (let i = 1; i < 5; i++) { ctx.beginPath(); ctx.moveTo(px + i * 13.6, py + 7); ctx.lineTo(px + i * 13.6, py + TILE_H - 7); ctx.stroke(); }
+  ctx.strokeStyle = 'rgba(84,57,30,0.5)'; ctx.lineWidth = 1.3; // wood grain
+  for (let i = 0; i < 5; i++) { const gy = py + 13 + i * 9;
+    ctx.beginPath(); ctx.moveTo(px + 3, gy);
+    ctx.quadraticCurveTo(px + TILE_W / 2, gy + (hashNoise(px, i, 7) - 0.5) * 5, px + TILE_W - 3, gy); ctx.stroke(); }
+  ctx.fillStyle = '#2c2f36'; // iron nails
+  for (const ox of [8, 34, 60]) for (const oy of [13, TILE_H - 15]) { ctx.beginPath(); ctx.arc(px + ox, py + oy, 2, 0, 7); ctx.fill(); }
   ctx.fillStyle = '#54391e'; ctx.fillRect(px, py + 3, TILE_W, 6); ctx.fillRect(px, py + TILE_H - 9, TILE_W, 6); // side beams
   for (const ox of [3, 31, 59]) { ctx.fillStyle = '#3c2a16'; ctx.fillRect(px + ox, py - 4, 6, 13); ctx.fillRect(px + ox, py + TILE_H - 9, 6, 13);
     ctx.fillStyle = '#c9a86a'; ctx.beginPath(); ctx.arc(px + ox + 3, py - 4, 3.4, 0, 7); ctx.arc(px + ox + 3, py + TILE_H + 4, 3.4, 0, 7); ctx.fill(); }
@@ -144,6 +186,11 @@ function drawHill(ctx, px, py, x, y) {
   ctx.fillStyle = 'rgba(255,240,200,0.5)';
   ctx.beginPath(); ctx.moveTo(px + TILE_W / 2 - 9, py + 24); ctx.lineTo(px + TILE_W / 2, py + 12);
   ctx.lineTo(px + TILE_W / 2 + 9, py + 24); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(70,52,30,0.45)'; ctx.lineWidth = 1.6; // contour lines
+  for (let j = 0; j < 3; j++) { ctx.beginPath();
+    ctx.moveTo(px + 12 + j * 7, py + TILE_H - 14 - j * 8);
+    ctx.quadraticCurveTo(px + TILE_W / 2, py + 22 + j * 5, px + TILE_W - 12 - j * 7, py + TILE_H - 14 - j * 8);
+    ctx.stroke(); }
   if (hashNoise(x, y, 9) > 0.4) { ctx.fillStyle = '#5d4a30'; ctx.fillRect(px + 12, py + TILE_H - 18, 9, 7); }
 }
 function drawForest(ctx, px, py, x, y) {
@@ -157,6 +204,12 @@ function drawForest(ctx, px, py, x, y) {
       const w = 26 - j * 6, top = ty - 34 + j * 9;
       ctx.beginPath(); ctx.moveTo(tx - w / 2, top + 16); ctx.lineTo(tx, top); ctx.lineTo(tx + w / 2, top + 16);
       ctx.closePath(); ctx.fill();
+    }
+    for (let j = 0; j < 5; j++) { // sunlit canopy clusters
+      const cx = tx - 9 + hashNoise(x, y, i * 10 + j + 330) * 18, cy = ty - 26 + hashNoise(x, y, i * 10 + j + 340) * 16;
+      const cg = ctx.createRadialGradient(cx - 3, cy - 3, 1, cx, cy, 9);
+      cg.addColorStop(0, '#4d9a5c'); cg.addColorStop(1, 'rgba(24,66,38,0.9)');
+      ctx.fillStyle = cg; ctx.beginPath(); ctx.arc(cx, cy, 7.5, 0, 7); ctx.fill();
     }
   }
 }
@@ -209,7 +262,7 @@ export function drawOverlays(ctx, state, t) {
   if ((state.mode === 'move' || state.mode === 'ability') && state.rangeTiles) {
     for (const { x, y } of state.rangeTiles) {
       const { px, py } = tileRect(x, y);
-      ctx.fillStyle = state.mode === 'ability' && state.selected?.key === 'support' ? 'rgba(80,255,170,0.30)' : 'rgba(255,70,60,0.30)'; ctx.strokeStyle='rgba(255,120,110,0.85)'; ctx.lineWidth=2; ctx.strokeRect(px+3,py+3,TILE_W-6,TILE_H-6);
+      ctx.fillStyle = state.mode === 'ability' && state.selected?.key === 'support' ? 'rgba(80,255,170,0.30)' : state.mode === 'ability' && state.selected?.key === 'assassin' ? 'rgba(200,80,255,0.38)' : 'rgba(255,70,60,0.30)'; ctx.strokeStyle = state.mode === 'ability' && state.selected?.key === 'assassin' ? 'rgba(255,120,220,0.95)' : 'rgba(255,120,110,0.85)'; ctx.lineWidth=2; ctx.strokeRect(px+3,py+3,TILE_W-6,TILE_H-6);
       ctx.fillRect(px + 2, py + 2, TILE_W - 4, TILE_H - 4);
     }
   }

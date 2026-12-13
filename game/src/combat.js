@@ -24,15 +24,17 @@ export function hitBreakdown(map, units, attacker, target, walls = new Set()) {
   const wallGuard = [[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy]) => walls.has((target.x+dx)+','+(target.y+dy)));
   const flanked = isFlanked(units, target, attacker.team) && !wallGuard;
   if (flanked) parts.push({ label: 'Flanked!', value: 20 });
+  const ambush = flanked && attacker.key === 'assassin';
+  if (ambush) parts.push({ label: 'Assassin ambush', value: 10 });
   if (!flanked && wallGuard && isFlanked(units, target, attacker.team)) parts.push({ label: 'Stone wall blocks flank', value: -20 });
   if (manhattan(attacker, target) > 2) parts.push({ label: 'Long shot', value: -10 });
   const chance = clamp(parts.reduce((s, p) => s + p.value, 0), 10, 100);
-  let damage = attacker.dmg + (ah > th ? 2 : 0) + (flanked ? 3 : 0);
+  let damage = attacker.dmg + (ah > th ? 2 : 0) + (flanked ? 3 : 0) + (ambush ? 6 : 0);
   if (target.guarding) damage = Math.ceil(damage / 2);
-  const counter = target.alive && manhattan(attacker, target) >= target.range[0]
+  const counter = !ambush && target.alive && manhattan(attacker, target) >= target.range[0]
     && manhattan(attacker, target) <= target.range[1]
     ? Math.ceil(target.dmg / 2) : 0;
-  return { parts, chance, damage, flanked, counter, kills: damage >= target.hp };
+  return { parts, chance, damage, flanked, ambush, counter, kills: damage >= target.hp };
 }
 
 export function resolveAttack(state, attacker, target, opts = {}) {

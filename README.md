@@ -7,9 +7,10 @@
 **Emberfall Tactics — Two Bridges, One Boat.** A turn-based tactics game on a
 12×9 grid split by a 2-tile-wide river: two bridges (top and middle) and a
 little boat below that any hero can board, sail once per turn, and land from
-to flank the enemy. Seven heroes — Defender, Mage, Support (Stone Wall raised
+to flank the enemy. Eight heroes — Defender, Mage, Support (Stone Wall raised
 on the tiles below her blocks movement and stops flanking), Archer, Fighter,
-and two Spear users (range 1–2 Pierce) — blue move tiles, red attack ranges,
+two Spear users (range 1–2 Pierce), and an Assassin whose Shadowstep
+teleports beside an enemy for a flanked ambush (+6 damage, no counter) — blue move tiles, red attack ranges,
 a speed-order turn ribbon, terrain that changes the plan (forest/ruin cover,
 high ground, a healing shrine, the objective bell), flanking for +20% hit and
 +3 damage, an enemy AI that seeks cover and focuses the wounded, and an attack

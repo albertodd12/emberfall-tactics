@@ -44,7 +44,7 @@ export function drawSidePanel(ctx, state) {
   wrapText(ctx, state.map.objective, x, 154, w, 16, '#ffffff');
   const heroes = state.units.filter(u => u.team === 'hero' && u.alive).length;
   const foes = state.units.filter(u => u.team === 'enemy' && u.alive).length;
-  text(ctx, `Heroes standing ${heroes}/7`, x, 196, 14, COLORS.hero);
+  text(ctx, `Heroes standing ${heroes}/8`, x, 196, 14, COLORS.hero);
   text(ctx, `Enemies left ${foes}`, x + 196, 196, 14, COLORS.enemy);
   ctx.fillStyle='#0d1524'; roundRect(ctx,x,202,w,8,4); ctx.fill();
   ctx.fillStyle=COLORS.gold; roundRect(ctx,x,202,w*Math.max(0,1-foes/7),8,4); ctx.fill();
@@ -121,7 +121,8 @@ function drawPreview(ctx, state, x, y, w) {
   const rows = Math.ceil(p.bd.parts.length / 2);
   text(ctx, `Damage ${p.bd.damage}${p.bd.kills ? ' LETHAL!' : ''}  Counter ${p.bd.counter || 'none'}  HP ${p.target.hp}→${Math.max(0, p.target.hp - p.bd.damage)}`,
     x, y + 28 + rows * 18, 14, '#ffffff');
-  const verdict = p.bd.kills ? '☠ KILL SHOT — click target to strike!'
+  const verdict = p.bd.ambush && p.bd.kills ? '◈ ASSASSIN AMBUSH — kill, no counter!'
+    : p.bd.kills ? '☠ KILL SHOT — click target to strike!'
     : p.bd.flanked ? '⚡ FLANKED! +20 hit, +3 dmg — the fun move'
     : p.bd.chance >= 80 ? '✓ SAFE SHOT — click target to strike'
     : p.bd.chance >= 55 ? '⚖ RISKY — flank or take high ground first'
@@ -132,13 +133,13 @@ function drawPreview(ctx, state, x, y, w) {
 function drawLegend(ctx, x, y, w) {
   text(ctx, '★ WHERE THE FUN IS', x, y, 14, COLORS.gold, 'left', 900);
   const lines = [
-    '🌉 River splits the map: 2 bridges (top+middle).',
     '⛵ Boat below: board, sail 1x/turn, land = FLANK!',
     '⚡ Surround 2 sides: +20% hit, +3 damage.',
     '🧱 Support Stone Wall below her stops flanking.',
+    '◈ Assassin Shadowsteps beside foes: ambush +6, no counter.',
     'Kill the Bell Warden, then ring the bell 🔔',
   ];
-  lines.forEach((l, i) => text(ctx, l, x, y + 22 + i * 18, 13.5, COLORS.muted, 'left', 600));
+  lines.forEach((l, i) => text(ctx, l, x, y + 20 + i * 16, 13, COLORS.muted, 'left', 600));
 }
 
 function drawButtons(ctx, state, x, y, w) {
@@ -178,13 +179,13 @@ export function drawTitle(ctx, state) {
   text(ctx, 'EMBERFALL TACTICS', 640, 196, 52, COLORS.gold, 'center', 900);
   text(ctx, 'Siege of the Drowned Bell', 640, 232, 24, '#ffffff', 'center');
   const lines = [
-    'Seven heroes. A river, two bridges, one little boat.',
+    'Eight heroes. A river, two bridges, one little boat.',
     'Hold the bridges — or sail below and flank them from the boat.',
     'Forest and ruins give cover — the preview always shows the odds,',
     'and every miss tells you exactly why.',
   ];
   lines.forEach((l, i) => text(ctx, l, 640, 282 + i * 27, 17, COLORS.muted, 'center', 600));
-  text(ctx, 'Defender🛡 Mage✦ Support🧱 Archer🏹 Fighter🗡 Spear×2', 640, 418, 19, '#ffffff', 'center', 900);
+  text(ctx, 'Defender🛡 Mage✦ Support🧱 Archer🏹 Fighter🗡 Spear×2 Assassin◈', 640, 418, 19, '#ffffff', 'center', 900);
   ctx.fillStyle = '#8a5a1d'; roundRect(ctx, 490, 452, 300, 58, 12); ctx.fill();
   ctx.strokeStyle = COLORS.gold; ctx.lineWidth = 3; ctx.stroke();
   text(ctx, '▶  BEGIN THE SIEGE', 640, 489, 22, '#ffffff', 'center', 900);
@@ -201,11 +202,11 @@ export function drawEndPanel(ctx, state) {
     640, 240, 16, COLORS.muted, 'center', 600);
   const heroes = state.units.filter(u => u.team === 'hero');
   const alive = heroes.filter(u => u.alive).length;
-  const stars = won ? (state.turn <= state.map.par && alive === 7 ? 3 : state.turn <= state.map.par + 3 ? 2 : 1) : 0;
+  const stars = won ? (state.turn <= state.map.par && alive === 8 ? 3 : state.turn <= state.map.par + 3 ? 2 : 1) : 0;
   text(ctx, '★'.repeat(stars) + '☆'.repeat(3 - stars), 640, 300, 46, COLORS.gold, 'center', 900);
   const rows = [
     ['Turns taken', `${state.turn} (par ${state.map.par})`],
-    ['Heroes standing', `${alive} / 7`],
+    ['Heroes standing', `${alive} / 8`],
     ['Damage dealt', `${state.stats.dealt}`],
     ['Damage taken', `${state.stats.taken}`],
     ['Enemies felled', `${state.stats.kills}`],

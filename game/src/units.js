@@ -15,6 +15,8 @@ export const HERO_CLASSES = [
     color: '#39e0d0', cloak: '#0f5f63', ability: { name: 'Pierce', key: '1', cd: 2, desc: 'Spear thrust at range 1-2: +5 damage, always hits. Perfect off the boat.' } },
   { key: 'spear2', name: 'Rin', title: 'Spearwoman', hp: 27, move: 5, range: [1, 2], dmg: 10, speed: 10,
     color: '#ff8ad8', cloak: '#7a2a63', ability: { name: 'Pierce', key: '1', cd: 2, desc: 'Spear thrust at range 1-2: +5 damage, always hits. Perfect off the boat.' } },
+  { key: 'assassin', name: 'Vex', title: 'Assassin', hp: 21, move: 6, range: [1, 1], dmg: 11, speed: 13,
+    color: '#ff4d8d', cloak: '#2a1230', ability: { name: 'Shadowstep', key: '1', cd: 3, desc: 'Teleport beside an enemy within 5 tiles. Flanked ambush: +6 damage, no counter.' } },
 ];
 
 export const ENEMY_KINDS = {
