@@ -40,6 +40,12 @@ export function drawTerrain(ctx, state, t) {
       ctx.fillStyle = hashNoise(x, y, i) > 0.5 ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.10)';
       ctx.fillRect(px + hashNoise(x, y, i + 20) * (TILE_W - 5), py + hashNoise(x, y, i + 40) * (TILE_H - 4), 4, 3);
     }
+    if (c === '.' || c === 'F') { // grass blades + flowers
+      ctx.strokeStyle='rgba(20,60,30,0.55)'; ctx.lineWidth=1.6;
+      for(let i=0;i<9;i++){const gx=px+6+hashNoise(x,y,i+60)*(TILE_W-12), gy=py+TILE_H-6-hashNoise(x,y,i+80)*10;
+        ctx.beginPath();ctx.moveTo(gx,gy);ctx.quadraticCurveTo(gx+2,gy-7,gx+4,gy-10);ctx.stroke();}
+      if(hashNoise(x,y,99)>0.72){ctx.fillStyle='#ffd7e8';for(let i=0;i<3;i++){ctx.beginPath();ctx.arc(px+12+hashNoise(x,y,i+100)*44,py+12+hashNoise(x,y,i+110)*30,2.4,0,7);ctx.fill();}}
+    }
     if (c === '~') drawWater(ctx, px, py, x, y, t);
     if (c === '=') drawBridge(ctx, px, py);
     if (c === 'H') drawHill(ctx, px, py, x, y);
@@ -61,7 +67,7 @@ function drawWater(ctx, px, py, x, y, t) {
     ctx.quadraticCurveTo(px + TILE_W / 2, yy - 5, px + TILE_W - 8, yy); ctx.stroke();
   }
 }
-function drawBridge(ctx, px, py) {
+function drawBridge(ctx, px, py) { ctx.fillStyle='rgba(0,0,0,0.28)'; ctx.fillRect(px,py+TILE_H-8,TILE_W,8);
   ctx.fillStyle = '#a37c50';
   for (let i = 0; i < 5; i++) ctx.fillRect(px + 3 + i * 13, py + 6, 10, TILE_H - 12);
   ctx.fillStyle = '#6e4f2e'; ctx.fillRect(px, py + 4, TILE_W, 6); ctx.fillRect(px, py + TILE_H - 10, TILE_W, 6);
@@ -138,7 +144,7 @@ export function drawOverlays(ctx, state, t) {
   if ((state.mode === 'move' || state.mode === 'ability') && state.rangeTiles) {
     for (const { x, y } of state.rangeTiles) {
       const { px, py } = tileRect(x, y);
-      ctx.fillStyle = state.mode === 'ability' && state.selected?.key === 'cleric' ? COLORS.heal : COLORS.range;
+      ctx.fillStyle = state.mode === 'ability' && state.selected?.key === 'cleric' ? 'rgba(80,255,170,0.30)' : 'rgba(255,70,60,0.30)'; ctx.strokeStyle='rgba(255,120,110,0.85)'; ctx.lineWidth=2; ctx.strokeRect(px+3,py+3,TILE_W-6,TILE_H-6);
       ctx.fillRect(px + 2, py + 2, TILE_W - 4, TILE_H - 4);
     }
   }
@@ -146,7 +152,7 @@ export function drawOverlays(ctx, state, t) {
     for (const k of state.reach.dist.keys()) {
       const [x, y] = k.split(',').map(Number);
       const { px, py } = tileRect(x, y);
-      ctx.fillStyle = COLORS.move; ctx.fillRect(px + 2, py + 2, TILE_W - 4, TILE_H - 4);
+      ctx.fillStyle = 'rgba(50,150,255,0.34)'; ctx.fillRect(px + 2, py + 2, TILE_W - 4, TILE_H - 4); ctx.fillStyle='rgba(190,240,255,0.9)'; ctx.beginPath(); ctx.arc(px+TILE_W/2,py+TILE_H/2,4,0,7); ctx.fill();
       ctx.strokeStyle = `rgba(140,240,255,${pulse})`; ctx.lineWidth = 2;
       ctx.strokeRect(px + 3, py + 3, TILE_W - 6, TILE_H - 6);
     }

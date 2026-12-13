@@ -20,7 +20,7 @@ export function drawUnits(ctx, state, t) {
 function drawUnit(ctx, state, u, t) {
   const { px, py } = { px: u.px, py: u.py };
   const bob = Math.sin(t / 380 + u.id * 1.7) * 1.6;
-  const s = u.boss ? 1.45 : 1;
+  const s = u.boss ? 1.5 : 1.14;
   const spent = u.team === 'hero' && u.ap <= 0 && state.phase === 'player';
   // shadow + team ring
   ctx.fillStyle = 'rgba(0,0,0,0.38)';
@@ -38,7 +38,7 @@ function drawUnit(ctx, state, u, t) {
   ctx.save();
   ctx.translate(px, py + bob); ctx.scale(s, s);
   if (spent) ctx.globalAlpha = 0.55;
-  if (u.flash > 0) { ctx.shadowColor = '#ffffff'; ctx.shadowBlur = 18 * u.flash; }
+  ctx.shadowColor = u.team==='hero' ? 'rgba(80,180,255,0.85)' : 'rgba(255,80,70,0.85)'; ctx.shadowBlur = u.flash>0 ? 18*u.flash : 7;
   drawFigure(ctx, u);
   ctx.restore();
   // name plate + HP

@@ -46,6 +46,8 @@ export function drawSidePanel(ctx, state) {
   const foes = state.units.filter(u => u.team === 'enemy' && u.alive).length;
   text(ctx, `Heroes standing ${heroes}/5`, x, 196, 14, COLORS.hero);
   text(ctx, `Enemies left ${foes}`, x + 196, 196, 14, COLORS.enemy);
+  ctx.fillStyle='#0d1524'; roundRect(ctx,x,202,w,8,4); ctx.fill();
+  ctx.fillStyle=COLORS.gold; roundRect(ctx,x,202,w*Math.max(0,1-foes/7),8,4); ctx.fill();
   drawSteps(ctx, state, x, 216, w);
   const u = state.selected ?? state.hoverUnit;
   if (u) drawUnitCard(ctx, state, u, x, 268, w);
@@ -130,10 +132,10 @@ function drawPreview(ctx, state, x, y, w) {
 function drawLegend(ctx, x, y, w) {
   text(ctx, '★ WHERE THE FUN IS', x, y, 14, COLORS.gold, 'left', 900);
   const lines = [
-    'THE FUN: surround an enemy on 2 sides →',
+    '⚡ THE FUN: surround an enemy on 2 sides →',
     'FLANKED = +20% hit and +3 damage. ⚡',
-    'Hill: +15 hit, +2 dmg. Forest: enemy cover.',
-    'Each hero: 2 actions — move, attack, ability.',
+    '⛰ Hill: +15 hit, +2 dmg. 🌲 Forest: cover.',
+    '●● Each hero: 2 actions — move, attack, ability.',
     'Kill the Bell Warden, then ring the bell 🔔',
   ];
   lines.forEach((l, i) => text(ctx, l, x, y + 22 + i * 18, 13.5, COLORS.muted, 'left', 600));
