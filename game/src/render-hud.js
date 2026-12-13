@@ -26,14 +26,14 @@ export function drawTopBar(ctx, state) {
   text(ctx, 'TURN ORDER →', 500, 32, 12, COLORS.muted, 'left', 900);
   const order = turnOrder(state.units);
   order.forEach((u, i) => {
-    const x = 500 + i * 52, y = 58;
+    const x = 500 + i * 44, y = 58;
     ctx.fillStyle = u.cloak;
-    roundRect(ctx, x, y - 17, 46, 34, 8); ctx.fill();
+    roundRect(ctx, x, y - 17, 40, 34, 8); ctx.fill();
     ctx.strokeStyle = state.selected === u ? '#ffffff' : u.team === 'hero' ? COLORS.hero : COLORS.enemy;
     ctx.lineWidth = state.selected === u ? 3.4 : 2; ctx.stroke();
-    text(ctx, u.name.slice(0, 4).toUpperCase(), x + 23, y - 1, 11, '#ffffff', 'center', 900);
-    text(ctx, `${u.hp}♥`, x + 23, y + 13, 10, COLORS.muted, 'center');
-    if (u.team === 'hero' && u.ap <= 0) { ctx.fillStyle = 'rgba(8,12,20,0.62)'; roundRect(ctx, x, y - 17, 46, 34, 8); ctx.fill(); }
+    text(ctx, u.name.slice(0, 4).toUpperCase(), x + 20, y - 1, 11, '#ffffff', 'center', 900);
+    text(ctx, `${u.hp}♥`, x + 20, y + 13, 10, COLORS.muted, 'center');
+    if (u.team === 'hero' && u.ap <= 0) { ctx.fillStyle = 'rgba(8,12,20,0.62)'; roundRect(ctx, x, y - 17, 40, 34, 8); ctx.fill(); }
   });
 }
 
@@ -44,7 +44,7 @@ export function drawSidePanel(ctx, state) {
   wrapText(ctx, state.map.objective, x, 154, w, 16, '#ffffff');
   const heroes = state.units.filter(u => u.team === 'hero' && u.alive).length;
   const foes = state.units.filter(u => u.team === 'enemy' && u.alive).length;
-  text(ctx, `Heroes standing ${heroes}/5`, x, 196, 14, COLORS.hero);
+  text(ctx, `Heroes standing ${heroes}/7`, x, 196, 14, COLORS.hero);
   text(ctx, `Enemies left ${foes}`, x + 196, 196, 14, COLORS.enemy);
   ctx.fillStyle='#0d1524'; roundRect(ctx,x,202,w,8,4); ctx.fill();
   ctx.fillStyle=COLORS.gold; roundRect(ctx,x,202,w*Math.max(0,1-foes/7),8,4); ctx.fill();
@@ -91,7 +91,7 @@ function drawUnitCard(ctx, state, u, x, y, w) {
   text(ctx, `HP ${u.hp}/${u.maxHp}   Move ${u.move}   Range ${u.range[0]}–${u.range[1]}   Damage ${u.dmg}`,
     x + 66, y + 24, 14, COLORS.muted);
   const terr = terrainAt(state.map, u.x, u.y);
-  text(ctx, `Standing on: ${terr.name}${terr.cover ? `  (+${terr.cover}% cover)` : ''}${terr.height ? '  (high ground)' : ''}`,
+  text(ctx, `On: ${terr.name}${terr.cover ? ` +${terr.cover}% cover` : ''}${terr.height ? ' · high' : ''}`,
     x + 66, y + 44, 13, COLORS.gold, 'left', 600);
   // HP bar
   ctx.fillStyle = '#0d1524'; roundRect(ctx, x, y + 52, w, 12, 6); ctx.fill();
@@ -132,10 +132,10 @@ function drawPreview(ctx, state, x, y, w) {
 function drawLegend(ctx, x, y, w) {
   text(ctx, '★ WHERE THE FUN IS', x, y, 14, COLORS.gold, 'left', 900);
   const lines = [
-    '⚡ THE FUN: surround an enemy on 2 sides →',
-    'FLANKED = +20% hit and +3 damage. ⚡',
-    '⛰ Hill: +15 hit, +2 dmg. 🌲 Forest: cover.',
-    '●● Each hero: 2 actions — move, attack, ability.',
+    '🌉 River splits the map: 2 bridges (top+middle).',
+    '⛵ Boat below: board, sail 1x/turn, land = FLANK!',
+    '⚡ Surround 2 sides: +20% hit, +3 damage.',
+    '🧱 Support Stone Wall below her stops flanking.',
     'Kill the Bell Warden, then ring the bell 🔔',
   ];
   lines.forEach((l, i) => text(ctx, l, x, y + 22 + i * 18, 13.5, COLORS.muted, 'left', 600));
@@ -178,13 +178,13 @@ export function drawTitle(ctx, state) {
   text(ctx, 'EMBERFALL TACTICS', 640, 196, 52, COLORS.gold, 'center', 900);
   text(ctx, 'Siege of the Drowned Bell', 640, 232, 24, '#ffffff', 'center');
   const lines = [
-    'Five heroes. One drowned bell. A grid where every tile matters.',
-    'Move on blue, strike in red, flank for +20, hold the high ground.',
+    'Seven heroes. A river, two bridges, one little boat.',
+    'Hold the bridges — or sail below and flank them from the boat.',
     'Forest and ruins give cover — the preview always shows the odds,',
     'and every miss tells you exactly why.',
   ];
   lines.forEach((l, i) => text(ctx, l, 640, 282 + i * 27, 17, COLORS.muted, 'center', 600));
-  text(ctx, 'Bram 🛡   Syl 🏹   Odile ✦   Pip 🗡   Maren 🔔', 640, 418, 20, '#ffffff', 'center', 900);
+  text(ctx, 'Defender🛡 Mage✦ Support🧱 Archer🏹 Fighter🗡 Spear×2', 640, 418, 19, '#ffffff', 'center', 900);
   ctx.fillStyle = '#8a5a1d'; roundRect(ctx, 490, 452, 300, 58, 12); ctx.fill();
   ctx.strokeStyle = COLORS.gold; ctx.lineWidth = 3; ctx.stroke();
   text(ctx, '▶  BEGIN THE SIEGE', 640, 489, 22, '#ffffff', 'center', 900);
@@ -201,11 +201,11 @@ export function drawEndPanel(ctx, state) {
     640, 240, 16, COLORS.muted, 'center', 600);
   const heroes = state.units.filter(u => u.team === 'hero');
   const alive = heroes.filter(u => u.alive).length;
-  const stars = won ? (state.turn <= state.map.par && alive === 5 ? 3 : state.turn <= state.map.par + 3 ? 2 : 1) : 0;
+  const stars = won ? (state.turn <= state.map.par && alive === 7 ? 3 : state.turn <= state.map.par + 3 ? 2 : 1) : 0;
   text(ctx, '★'.repeat(stars) + '☆'.repeat(3 - stars), 640, 300, 46, COLORS.gold, 'center', 900);
   const rows = [
     ['Turns taken', `${state.turn} (par ${state.map.par})`],
-    ['Heroes standing', `${alive} / 5`],
+    ['Heroes standing', `${alive} / 7`],
     ['Damage dealt', `${state.stats.dealt}`],
     ['Damage taken', `${state.stats.taken}`],
     ['Enemies felled', `${state.stats.kills}`],

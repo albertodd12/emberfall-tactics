@@ -7,7 +7,7 @@ import { HERO_CLASSES, makeHero, makeEnemy, resetIds } from './units.js';
 import { reachableTiles, pathTo, attackTiles, inRange } from './pathfinding.js';
 import { hitBreakdown, resolveAttack, healUnit, isFlanked } from './combat.js';
 import { planEnemyTurn } from './enemy-ai.js';
-import { drawBackdrop, drawTerrain, drawOverlays, drawPreviewMarkers } from './render-board.js';
+import { drawBackdrop, drawTerrain, drawOverlays, drawPreviewMarkers, drawBoat, drawWalls } from './render-board.js';
 import { drawUnits } from './render-units.js';
 import { drawTopBar, drawSidePanel, drawTitle, drawEndPanel } from './render-hud.js';
 import { sfx, toggleSound } from './audio.js';
@@ -22,7 +22,8 @@ const state = {
   mapIndex: 0, map: MAPS[0], units: [], turn: 1, phase: 'title',
   selected: null, hoverUnit: null, cursor: { x: 1, y: 4 }, mode: 'move',
   reach: null, rangeTiles: null, hoverPath: null, preview: null,
-  log: [], floaters: [], projectiles: [], buttons: [],
+  log: [], floaters: [], projectiles: [], buttons: [], walls: new Set(),
+  boat: { key: 'boat', name: 'Boat', x: 5, y: 8, px: 0, py: 0, ap: 1, move: 6, passenger: null }, boatSelected: false,
   stats: { dealt: 0, taken: 0, kills: 0, misses: 0 }, rng: makeRng(seed),
 };
 
@@ -37,6 +38,7 @@ function projectile(from, to, color = '#ffd24d') {
 }
 function snapPixels() {
   for (const u of state.units) { const c = tileCenter(u.x, u.y); u.px = c.px; u.py = c.py; }
+  const bc = tileCenter(state.boat.x, state.boat.y); state.boat.px = bc.px; state.boat.py = bc.py;
 }
 
 function startMap(index) {
@@ -48,21 +50,26 @@ function startMap(index) {
     ...state.map.enemies.map(([kind, x, y]) => makeEnemy(kind, x, y)),
   ];
   state.turn = 1; state.phase = 'player'; state.selected = null; state.preview = null;
+  state.walls = new Set(); state.boatSelected = false;
+  const [bx, by] = state.map.boat ?? [5, 8];
+  state.boat = { key: 'boat', name: 'Boat', x: bx, y: by, px: 0, py: 0, ap: 1, move: 6, passenger: null };
   state.stats = { dealt: 0, taken: 0, kills: 0, misses: 0 };
   state.log = [`${state.map.title} — ${state.map.objective}.`];
   snapPixels();
-  selectUnit(state.units.find(u => u.key === 'archer'));
+  selectUnit(state.units.find(u => u.key === 'defender'));
 }
 function selectUnit(u) {
+  state.boatSelected = false;
   state.selected = u; state.mode = 'move'; state.preview = null; state.hoverPath = null;
   if (u && u.team === 'hero' && u.ap > 0) {
-    state.reach = reachableTiles(state.map, state.units, u);
+    state.reach = reachableTiles(state.map, state.units, u, state.walls);
     state.rangeTiles = attackTiles(u);
   } else { state.reach = null; state.rangeTiles = u ? attackTiles(u) : null; }
   return u;
 }
 function refreshSelection() { if (state.selected) selectUnit(state.selected); }
-function unitAt(x, y) { return state.units.find(u => u.alive && u.x === x && u.y === y); }
+function unitAt(x, y) { return state.units.find(u => u.alive && !u.aboard && u.x === x && u.y === y); }
+function selectBoat() { state.selected = null; state.boatSelected = true; state.mode = 'move'; state.preview = null; state.rangeTiles = null; state.reach = state.boat.ap > 0 ? reachableTiles(state.map, state.units, state.boat, state.walls) : null; }
 
 function checkEnd() {
   const foes = state.units.filter(u => u.team === 'enemy' && u.alive);
@@ -112,11 +119,11 @@ function heroAttack(hero, target, opts = {}) {
 function useAbility(hero, tile) {
   if (hero.ap <= 0 || hero.cd > 0) return;
   const done = () => { hero.ap--; hero.cd = hero.ability.cd; state.mode = 'move'; if (!checkEnd()) refreshSelection(); };
-  if (hero.key === 'knight') {
+  if (hero.key === 'defender') {
     hero.guarding = true;
     for (const a of state.units) if (a.alive && a.team === 'hero' && manhattan(a, hero) <= 1) a.guarding = true;
     floater(hero, '🛡 SHIELD WALL', '#39c2ff', 22); sfx.select();
-    log('Bram raises Shield Wall — adjacent allies take half damage.');
+    log('Bram the Defender raises Shield Wall — adjacent allies take half damage.');
     done();
   } else if (hero.key === 'mage') {
     sfx.nova(); floater(hero, '✦ NOVA!', '#c792ff', 30);
@@ -126,11 +133,18 @@ function useAbility(hero, tile) {
     }
     log('Odile unleashes Nova on every adjacent enemy.');
     done();
+  } else if (hero.key === 'support') {
+    let raised = 0;
+    for (const dx of [-1, 0, 1]) {
+      const wx = hero.x + dx, wy = hero.y + 1; // wall on the tiles BELOW the support
+      if (wx >= 0 && wx < 12 && wy < 9 && terrainChar(state.map, wx, wy) !== '~' && !unitAt(wx, wy)) { state.walls.add(wx + ',' + wy); raised++; }
+    }
+    floater(hero, '🧱 STONE WALL', '#ffe9a8', 24); sfx.select();
+    log(`Maren raises a Stone Wall below her (${raised} tiles) — no flanking through it!`);
+    done();
   } else if (!tile) {
     state.mode = 'ability';
-    state.rangeTiles = hero.key === 'cleric'
-      ? state.units.filter(u => u.alive && u.team === 'hero' && manhattan(u, hero) <= 3).map(u => ({ x: u.x, y: u.y }))
-      : attackTiles({ ...hero, range: hero.key === 'archer' ? [2, 4] : [1, 1] });
+    state.rangeTiles = attackTiles({ ...hero, range: hero.key === 'archer' ? [2, 4] : hero.key.startsWith('spear') ? [1, 2] : [1, 1] });
     log(`${hero.name} aims ${hero.ability.name} — click a highlighted tile.`);
   } else if (hero.key === 'archer') {
     sfx.bow();
@@ -142,15 +156,14 @@ function useAbility(hero, tile) {
     floater(hero, '🏹 VOLLEY', '#ffb84d', 22);
     log('Syl rains a Volley over a 3×3 area.');
     done();
-  } else if (hero.key === 'cleric') {
-    const ally = unitAt(tile.x, tile.y);
-    if (ally && ally.team === 'hero') {
-      const healed = healUnit(ally, 14);
-      floater(ally, `+${healed} HP`, '#5cffa6', 26); sfx.heal();
-      log(`Maren mends ${ally.name} for ${healed} HP.`);
-      done();
+  } else if (hero.key.startsWith('spear')) {
+    const target = unitAt(tile.x, tile.y);
+    if (target && target.team === 'enemy' && manhattan(hero, target) <= 2) {
+      hero.cd = hero.ability.cd;
+      heroAttack(hero, target, { alwaysHit: true, bonusDamage: 5 });
+      state.mode = 'move';
     }
-  } else if (hero.key === 'rogue') {
+  } else if (hero.key === 'fighter') {
     const target = unitAt(tile.x, tile.y);
     if (target && target.team === 'enemy' && manhattan(hero, target) === 1) {
       if (!isFlanked(state.units, target, 'hero')) { log('Backstab needs the enemy flanked on 2 sides.'); return; }
@@ -189,7 +202,7 @@ function endTurn() {
 }
 
 function startPlayerTurn() {
-  state.turn++; state.phase = 'player';
+  state.turn++; state.phase = 'player'; state.boat.ap = 1; // boat sails once per turn
   for (const u of state.units) {
     if (u.team !== 'hero' || !u.alive) continue;
     u.ap = 2; u.guarding = false; if (u.cd > 0) u.cd--;
@@ -210,6 +223,30 @@ function handleTile(tile) {
   state.cursor = tile;
   const clicked = unitAt(tile.x, tile.y);
   const hero = state.selected?.team === 'hero' ? state.selected : null;
+  const boat = state.boat;
+  if (tile.x === boat.x && tile.y === boat.y) {
+    if (hero && hero.ap > 0 && !boat.passenger && manhattan(hero, boat) === 1) {
+      hero.ap--; hero.aboard = true; hero.x = boat.x; hero.y = boat.y; boat.passenger = hero;
+      sfx.move(); log(`${hero.name} boards the boat — sail below the bridges and flank them!`);
+      selectBoat(); return;
+    }
+    selectBoat(); sfx.select();
+    log(boat.passenger ? `Boat carrying ${boat.passenger.name}: click blue water to sail (1x/turn), click a bank to land.` : 'Boat: move a hero next to it and click it to board.');
+    return;
+  }
+  if (state.boatSelected) {
+    if (boat.passenger && manhattan(tile, boat) === 1 && terrainChar(state.map, tile.x, tile.y) !== '~' && !clicked && !state.walls.has(tile.x + ',' + tile.y)) {
+      const p = boat.passenger; boat.passenger = null; p.aboard = false; p.x = tile.x; p.y = tile.y;
+      snapPixels(); sfx.move(); log(`${p.name} lands from the boat — FLANK from below!`);
+      selectUnit(p); checkEnd(); return;
+    }
+    if (boat.ap > 0 && state.reach?.dist.has(tile.x + ',' + tile.y)) {
+      boat.x = tile.x; boat.y = tile.y; boat.ap = 0; // one sail per turn
+      if (boat.passenger) { boat.passenger.x = tile.x; boat.passenger.y = tile.y; }
+      sfx.move(); log('The boat sails the river (once per turn). Click a bank tile to land.');
+      selectBoat(); return;
+    }
+  }
   if (state.mode === 'ability' && hero) { useAbility(hero, tile); return; }
   if (clicked?.team === 'hero') { selectUnit(clicked); sfx.select(); return; }
   if (clicked?.team === 'enemy' && hero && hero.ap > 0 && inRange(hero, clicked)) {
@@ -252,7 +289,7 @@ canvas.addEventListener('pointermove', ev => {
   if (state.reach) state.hoverPath = pathTo(state.reach, hero, tile.x, tile.y);
   const target = unitAt(tile.x, tile.y);
   if (target?.team === 'enemy' && hero.ap > 0 && inRange(hero, target)) {
-    state.preview = { attacker: hero, target, bd: hitBreakdown(state.map, state.units, hero, target) };
+    state.preview = { attacker: hero, target, bd: hitBreakdown(state.map, state.units, hero, target, state.walls) };
   }
 });
 window.addEventListener('keydown', ev => {
@@ -281,7 +318,7 @@ if (shot) {
   stageShot(state, shot, {
     select: key => selectUnit(state.units.find(u => u.key === key)),
     preview: (attacker, target) => {
-      state.preview = { attacker, target, bd: hitBreakdown(state.map, state.units, attacker, target) };
+      state.preview = { attacker, target, bd: hitBreakdown(state.map, state.units, attacker, target, state.walls) };
     },
     floater, projectile, snapPixels,
   });
@@ -305,7 +342,12 @@ function frame(now) {
   state.projectiles = state.projectiles.filter(p => p.k < 1);
 
   drawBackdrop(ctx, now);
+  const bc = tileCenter(state.boat.x, state.boat.y);
+  state.boat.px += (bc.px - state.boat.px) * Math.min(1, dt / 130);
+  state.boat.py += (bc.py - state.boat.py) * Math.min(1, dt / 130);
   drawTerrain(ctx, state, now);
+  drawWalls(ctx, state);
+  drawBoat(ctx, state, now);
   drawOverlays(ctx, state, now);
   drawUnits(ctx, state, now);
   drawPreviewMarkers(ctx, state);

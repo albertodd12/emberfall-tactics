@@ -3,7 +3,7 @@
 import { COLORS, tileCenter } from './config.js';
 
 export function drawUnits(ctx, state, t) {
-  const sorted = state.units.filter(u => u.alive).slice().sort((a, b) => a.py - b.py);
+  const sorted = state.units.filter(u => u.alive && !u.aboard).slice().sort((a, b) => a.py - b.py);
   for (const u of sorted) drawUnit(ctx, state, u, t);
   for (const p of state.projectiles) drawProjectile(ctx, p);
   ctx.textAlign = 'center';
@@ -63,6 +63,9 @@ function drawUnit(ctx, state, u, t) {
 }
 
 function cloak(ctx, u, wTop, wBot, h) {
+  ctx.fillStyle = '#2a2f3a'; // legs + boots: figures stand, not float
+  ctx.fillRect(-11, 16, 8, 12); ctx.fillRect(3, 16, 8, 12);
+  ctx.fillStyle = '#171c26'; ctx.fillRect(-13, 26, 11, 5); ctx.fillRect(2, 26, 11, 5);
   const g = ctx.createLinearGradient(0, -h, 0, 24);
   g.addColorStop(0, u.color); g.addColorStop(0.35, u.cloak); g.addColorStop(1, '#141c2c');
   ctx.fillStyle = g;
@@ -79,7 +82,7 @@ function head(ctx, skin = '#f0c8a0') {
 }
 
 function drawFigure(ctx, u) {
-  if (u.key === 'knight') {
+  if (u.key === 'defender') {
     cloak(ctx, u, 13, 19, 16); head(ctx);
     ctx.fillStyle = '#c8d4e6'; ctx.beginPath(); ctx.arc(0, -29, 10, Math.PI, 0); ctx.fill(); // helm
     ctx.fillStyle = '#4da3ff'; ctx.fillRect(-2, -44, 4, 9); // plume
@@ -117,7 +120,7 @@ function drawFigure(ctx, u) {
     const g = ctx.createRadialGradient(21, -40, 1, 21, -40, 13);
     g.addColorStop(0, '#ffffff'); g.addColorStop(0.4, '#ff9d3c'); g.addColorStop(1, 'rgba(255,80,40,0)');
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(21, -40, 13, 0, 7); ctx.fill();
-  } else if (u.key === 'rogue') {
+  } else if (u.key === 'fighter') {
     cloak(ctx, u, 10, 15, 15);
     ctx.fillStyle = '#14634a'; // hood
     ctx.beginPath(); ctx.arc(0, -25, 12, Math.PI * 0.8, Math.PI * 2.2);
@@ -127,7 +130,7 @@ function drawFigure(ctx, u) {
     ctx.strokeStyle = '#dfe9f5'; ctx.lineWidth = 3.4; // twin daggers
     ctx.beginPath(); ctx.moveTo(-14, -2); ctx.lineTo(-26, -16); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(14, -2); ctx.lineTo(26, -18); ctx.stroke();
-  } else if (u.key === 'cleric') {
+  } else if (u.key === 'support') {
     cloak(ctx, u, 12, 19, 16); head(ctx);
     ctx.strokeStyle = '#ffd24d'; ctx.lineWidth = 3; // halo
     ctx.beginPath(); ctx.ellipse(0, -40, 11, 4, 0, 0, 7); ctx.stroke();
@@ -138,6 +141,18 @@ function drawFigure(ctx, u) {
     ctx.fillStyle = g;
     ctx.beginPath(); ctx.moveTo(15, -18); ctx.quadraticCurveTo(10, -6, 10, -2);
     ctx.lineTo(32, -2); ctx.quadraticCurveTo(32, -6, 27, -18); ctx.closePath(); ctx.fill();
+  } else if (u.key.startsWith('spear')) {
+    cloak(ctx, u, 11, 16, 16); head(ctx, u.key === 'spear' ? '#d8a878' : '#f0c8a0');
+    ctx.fillStyle = u.color; ctx.beginPath(); ctx.arc(0, -30, 10, Math.PI, 0); ctx.fill(); // crest helm
+    ctx.fillRect(-2, -46, 4, 10);
+    ctx.strokeStyle = '#6e4f2e'; ctx.lineWidth = 4; // long spear, angled ready
+    ctx.beginPath(); ctx.moveTo(10, 22); ctx.lineTo(26, -44); ctx.stroke();
+    ctx.fillStyle = '#e8f0fa'; // spearhead
+    ctx.beginPath(); ctx.moveTo(26, -56); ctx.lineTo(21, -42); ctx.lineTo(31, -42); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = u.color; // round buckler
+    ctx.beginPath(); ctx.arc(-16, -4, 11, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#f2c14e'; ctx.lineWidth = 2.4; ctx.stroke();
+    ctx.fillStyle = '#f2c14e'; ctx.beginPath(); ctx.arc(-16, -4, 3.6, 0, 7); ctx.fill();
   } else if (u.key === 'husk') {
     cloak(ctx, u, 12, 17, 15);
     ctx.fillStyle = '#2a2f3a'; ctx.beginPath(); ctx.arc(0, -25, 10, 0, 7); ctx.fill();

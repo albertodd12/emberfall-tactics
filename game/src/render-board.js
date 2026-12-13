@@ -35,6 +35,10 @@ export function drawTerrain(ctx, state, t) {
     const g = ctx.createLinearGradient(px, py, px, py + TILE_H);
     g.addColorStop(0, b); g.addColorStop(1, a);
     ctx.fillStyle = g; ctx.fillRect(px, py, TILE_W, TILE_H);
+    // pseudo-3D extrusion: lit top edge, shaded south face
+    ctx.fillStyle = 'rgba(255,255,255,0.13)'; ctx.fillRect(px, py, TILE_W, 4);
+    ctx.fillStyle = 'rgba(0,0,0,0.30)'; ctx.fillRect(px, py + TILE_H - 7, TILE_W, 7);
+    ctx.fillStyle = 'rgba(0,0,0,0.16)'; ctx.fillRect(px + TILE_W - 5, py, 5, TILE_H);
     // texture speckles
     for (let i = 0; i < 7; i++) {
       ctx.fillStyle = hashNoise(x, y, i) > 0.5 ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.10)';
@@ -60,6 +64,12 @@ export function drawTerrain(ctx, state, t) {
   roundRect(ctx, BOARD_X - 2, BOARD_Y - 2, COLS * TILE_W + 4, ROWS * TILE_H + 4, 10); ctx.stroke();
 }
 function drawWater(ctx, px, py, x, y, t) {
+  const dg = ctx.createLinearGradient(px, py, px + TILE_W, py);
+  dg.addColorStop(0, 'rgba(10,40,70,0.55)'); dg.addColorStop(0.5, 'rgba(40,130,190,0.25)'); dg.addColorStop(1, 'rgba(10,40,70,0.55)');
+  ctx.fillStyle = dg; ctx.fillRect(px, py, TILE_W, TILE_H);
+  ctx.fillStyle = 'rgba(230,250,255,0.75)'; // foam at the banks
+  for (let i = 0; i < 5; i++) { const fy = py + 6 + i * 12 + Math.sin(t / 420 + i + y) * 2;
+    ctx.beginPath(); ctx.ellipse(px + (x === 5 ? 4 : TILE_W - 4), fy, 5, 2.4, 0, 0, 7); ctx.fill(); }
   ctx.strokeStyle = 'rgba(160,225,255,0.55)'; ctx.lineWidth = 2;
   for (let i = 0; i < 3; i++) {
     const yy = py + 14 + i * 16 + Math.sin(t / 500 + x + i) * 2;
@@ -67,10 +77,65 @@ function drawWater(ctx, px, py, x, y, t) {
     ctx.quadraticCurveTo(px + TILE_W / 2, yy - 5, px + TILE_W - 8, yy); ctx.stroke();
   }
 }
-function drawBridge(ctx, px, py) { ctx.fillStyle='rgba(0,0,0,0.28)'; ctx.fillRect(px,py+TILE_H-8,TILE_W,8);
-  ctx.fillStyle = '#a37c50';
-  for (let i = 0; i < 5; i++) ctx.fillRect(px + 3 + i * 13, py + 6, 10, TILE_H - 12);
-  ctx.fillStyle = '#6e4f2e'; ctx.fillRect(px, py + 4, TILE_W, 6); ctx.fillRect(px, py + TILE_H - 10, TILE_W, 6);
+function drawBridge(ctx, px, py) {
+  ctx.fillStyle = 'rgba(0,0,40,0.35)'; ctx.fillRect(px, py + TILE_H - 6, TILE_W, 6); // shadow on water
+  const dg = ctx.createLinearGradient(px, py, px, py + TILE_H);
+  dg.addColorStop(0, '#b98d5a'); dg.addColorStop(0.5, '#a37c50'); dg.addColorStop(1, '#7d5c36');
+  ctx.fillStyle = dg; ctx.fillRect(px, py + 7, TILE_W, TILE_H - 14); // deck
+  ctx.strokeStyle = 'rgba(60,40,18,0.65)'; ctx.lineWidth = 2; // plank seams across the crossing
+  for (let i = 1; i < 5; i++) { ctx.beginPath(); ctx.moveTo(px + i * 13.6, py + 7); ctx.lineTo(px + i * 13.6, py + TILE_H - 7); ctx.stroke(); }
+  ctx.fillStyle = '#54391e'; ctx.fillRect(px, py + 3, TILE_W, 6); ctx.fillRect(px, py + TILE_H - 9, TILE_W, 6); // side beams
+  for (const ox of [3, 31, 59]) { ctx.fillStyle = '#3c2a16'; ctx.fillRect(px + ox, py - 4, 6, 13); ctx.fillRect(px + ox, py + TILE_H - 9, 6, 13);
+    ctx.fillStyle = '#c9a86a'; ctx.beginPath(); ctx.arc(px + ox + 3, py - 4, 3.4, 0, 7); ctx.arc(px + ox + 3, py + TILE_H + 4, 3.4, 0, 7); ctx.fill(); }
+  ctx.strokeStyle = '#e3c98f'; ctx.lineWidth = 2.6; // rope rails
+  ctx.beginPath(); ctx.moveTo(px, py); ctx.quadraticCurveTo(px + TILE_W / 2, py + 7, px + TILE_W, py); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(px, py + TILE_H); ctx.quadraticCurveTo(px + TILE_W / 2, py + TILE_H - 7, px + TILE_W, py + TILE_H); ctx.stroke();
+}
+export function drawWalls(ctx, state) {
+  for (const k of state.walls ?? []) {
+    const [x, y] = k.split(',').map(Number); const { px, py } = tileRect(x, y);
+    ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(px + TILE_W/2, py + TILE_H - 6, 30, 6, 0, 0, 7); ctx.fill();
+    const g = ctx.createLinearGradient(px, py, px, py + TILE_H);
+    g.addColorStop(0, '#b9c0cc'); g.addColorStop(0.5, '#7d8694'); g.addColorStop(1, '#4c545f');
+    ctx.fillStyle = g; ctx.fillRect(px + 3, py + 12, TILE_W - 6, TILE_H - 18);
+    ctx.fillStyle = '#d5dbe4'; ctx.fillRect(px + 3, py + 8, TILE_W - 6, 8); // lit cap = 3D top
+    ctx.strokeStyle = 'rgba(20,26,36,0.55)'; ctx.lineWidth = 2;
+    for (let r = 0; r < 3; r++) { ctx.beginPath(); ctx.moveTo(px + 3, py + 26 + r * 12); ctx.lineTo(px + TILE_W - 3, py + 26 + r * 12); ctx.stroke(); }
+    for (let cix = 0; cix < 4; cix++) { const ox = px + 12 + cix * 16 + (cix % 2) * 6;
+      ctx.beginPath(); ctx.moveTo(ox, py + 16); ctx.lineTo(ox, py + TILE_H - 6); ctx.stroke(); }
+    ctx.fillStyle = '#ffe9a8'; ctx.font = '900 11px system-ui'; ctx.textAlign = 'center';
+    ctx.fillText('🧱 WALL', px + TILE_W/2, py + 7);
+  }
+}
+export function drawBoat(ctx, state, t) {
+  const b = state.boat; if (!b) return;
+  const px = b.px, py = b.py + Math.sin(t / 520) * 2.4; // alive: bobbing hull
+  ctx.strokeStyle = 'rgba(200,240,255,0.7)'; ctx.lineWidth = 2.4; // wake rings
+  for (let i = 0; i < 2; i++) { ctx.beginPath(); ctx.ellipse(px, py + 16, 34 + i * 10 + Math.sin(t/400+i)*3, 8 + i * 3, 0, 0, 7); ctx.stroke(); }
+  if (state.boatSelected) { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3.4;
+    ctx.beginPath(); ctx.ellipse(px, py + 14, 42, 13, 0, 0, 7); ctx.stroke(); }
+  const hg = ctx.createLinearGradient(px - 34, 0, px + 34, 0);
+  hg.addColorStop(0, '#6e4f2e'); hg.addColorStop(0.5, '#a37c50'); hg.addColorStop(1, '#54391e');
+  ctx.fillStyle = hg; // hull with raised bow/stern
+  ctx.beginPath(); ctx.moveTo(px - 36, py - 2); ctx.quadraticCurveTo(px - 30, py + 18, px - 14, py + 20);
+  ctx.lineTo(px + 16, py + 20); ctx.quadraticCurveTo(px + 32, py + 16, px + 38, py - 8);
+  ctx.lineTo(px + 28, py - 6); ctx.lineTo(px - 26, py - 6); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#3c2a16'; ctx.lineWidth = 2.4; ctx.stroke();
+  ctx.fillStyle = '#c9a86a'; ctx.fillRect(px - 27, py - 8, 56, 5); // gunwale
+  ctx.strokeStyle = '#4a3520'; ctx.lineWidth = 4; // mast + sail
+  ctx.beginPath(); ctx.moveTo(px - 2, py - 6); ctx.lineTo(px - 2, py - 46); ctx.stroke();
+  ctx.fillStyle = '#f4ead2';
+  ctx.beginPath(); ctx.moveTo(px, py - 46); ctx.quadraticCurveTo(px + 24, py - 30, px, py - 12); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#b8a888'; ctx.lineWidth = 1.6; ctx.stroke();
+  ctx.fillStyle = '#ff5a4e'; ctx.beginPath(); // pennant
+  ctx.moveTo(px - 2, py - 46); ctx.lineTo(px - 18, py - 41); ctx.lineTo(px - 2, py - 36); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#6e4f2e'; ctx.lineWidth = 3.4; // oar
+  ctx.beginPath(); ctx.moveTo(px - 18, py - 2); ctx.lineTo(px - 34, py + 14); ctx.stroke();
+  if (b.passenger) { ctx.fillStyle = b.passenger.color; ctx.beginPath(); ctx.arc(px + 14, py - 16, 9, 0, 7); ctx.fill();
+    ctx.fillStyle = '#f0c8a0'; ctx.beginPath(); ctx.arc(px + 14, py - 24, 6.4, 0, 7); ctx.fill(); }
+  ctx.fillStyle = 'rgba(8,14,24,0.85)'; ctx.fillRect(px - 52, py + 24, 104, 16);
+  ctx.fillStyle = '#ffffff'; ctx.font = '900 10.5px system-ui'; ctx.textAlign = 'center';
+  ctx.fillText(b.passenger ? `⛵ ${b.passenger.name} aboard` : '⛵ BOAT — click to board', px, py + 35);
 }
 function drawHill(ctx, px, py, x, y) {
   ctx.fillStyle = 'rgba(0,0,0,0.18)';
@@ -144,7 +209,7 @@ export function drawOverlays(ctx, state, t) {
   if ((state.mode === 'move' || state.mode === 'ability') && state.rangeTiles) {
     for (const { x, y } of state.rangeTiles) {
       const { px, py } = tileRect(x, y);
-      ctx.fillStyle = state.mode === 'ability' && state.selected?.key === 'cleric' ? 'rgba(80,255,170,0.30)' : 'rgba(255,70,60,0.30)'; ctx.strokeStyle='rgba(255,120,110,0.85)'; ctx.lineWidth=2; ctx.strokeRect(px+3,py+3,TILE_W-6,TILE_H-6);
+      ctx.fillStyle = state.mode === 'ability' && state.selected?.key === 'support' ? 'rgba(80,255,170,0.30)' : 'rgba(255,70,60,0.30)'; ctx.strokeStyle='rgba(255,120,110,0.85)'; ctx.lineWidth=2; ctx.strokeRect(px+3,py+3,TILE_W-6,TILE_H-6);
       ctx.fillRect(px + 2, py + 2, TILE_W - 4, TILE_H - 4);
     }
   }

@@ -4,8 +4,8 @@ import { terrainAt } from './maps.js';
 
 const key = (x, y) => x + ',' + y;
 
-export function reachableTiles(map, units, unit) {
-  const blocked = new Set(units.filter(u => u.alive && u !== unit).map(u => key(u.x, u.y)));
+export function reachableTiles(map, units, unit, walls = new Set()) {
+  const blocked = new Set([...units.filter(u => u.alive && !u.aboard && u !== unit).map(u => key(u.x, u.y)), ...walls]);
   const dist = new Map([[key(unit.x, unit.y), 0]]);
   const prev = new Map();
   const queue = [{ x: unit.x, y: unit.y, d: 0 }];
@@ -17,8 +17,10 @@ export function reachableTiles(map, units, unit) {
       const x = cur.x + dx, y = cur.y + dy;
       if (x < 0 || y < 0 || x >= COLS || y >= ROWS) continue;
       const t = terrainAt(map, x, y);
-      if (!t || t.cost > 50 || blocked.has(key(x, y))) continue;
-      const d = cur.d + t.cost;
+      if (!t || blocked.has(key(x, y))) continue;
+      const isWater = map.grid[y][x] === '~';
+      if (unit.key === 'boat' ? !isWater : t.cost > 50) continue; // boat sails water only
+      const d = cur.d + (unit.key === 'boat' ? 1 : t.cost);
       if (d <= unit.move && d < (dist.get(key(x, y)) ?? Infinity)) {
         dist.set(key(x, y), d); prev.set(key(x, y), cur); queue.push({ x, y, d });
       }

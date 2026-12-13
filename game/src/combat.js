@@ -7,13 +7,13 @@ import { terrainAt } from './maps.js';
 export function isFlanked(units, target, attackerTeam) {
   const sides = new Set();
   for (const u of units) {
-    if (!u.alive || u.team !== attackerTeam) continue;
+    if (!u.alive || u.aboard || u.team !== attackerTeam) continue;
     if (manhattan(u, target) === 1) sides.add((u.x - target.x) + ',' + (u.y - target.y));
   }
   return sides.size >= 2;
 }
 
-export function hitBreakdown(map, units, attacker, target) {
+export function hitBreakdown(map, units, attacker, target, walls = new Set()) {
   const parts = [{ label: 'Base aim', value: 85 }];
   const cover = terrainAt(map, target.x, target.y)?.cover ?? 0;
   if (cover) parts.push({ label: terrainAt(map, target.x, target.y).name + ' cover', value: -cover });
@@ -21,8 +21,10 @@ export function hitBreakdown(map, units, attacker, target) {
   const th = terrainAt(map, target.x, target.y)?.height ?? 0;
   if (ah > th) parts.push({ label: 'High ground', value: 15 });
   if (ah < th) parts.push({ label: 'Shooting uphill', value: -15 });
-  const flanked = isFlanked(units, target, attacker.team);
+  const wallGuard = [[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy]) => walls.has((target.x+dx)+','+(target.y+dy)));
+  const flanked = isFlanked(units, target, attacker.team) && !wallGuard;
   if (flanked) parts.push({ label: 'Flanked!', value: 20 });
+  if (!flanked && wallGuard && isFlanked(units, target, attacker.team)) parts.push({ label: 'Stone wall blocks flank', value: -20 });
   if (manhattan(attacker, target) > 2) parts.push({ label: 'Long shot', value: -10 });
   const chance = clamp(parts.reduce((s, p) => s + p.value, 0), 10, 100);
   let damage = attacker.dmg + (ah > th ? 2 : 0) + (flanked ? 3 : 0);
@@ -34,7 +36,7 @@ export function hitBreakdown(map, units, attacker, target) {
 }
 
 export function resolveAttack(state, attacker, target, opts = {}) {
-  const bd = hitBreakdown(state.map, state.units, attacker, target);
+  const bd = hitBreakdown(state.map, state.units, attacker, target, state.walls);
   const roll = Math.floor(state.rng() * 100) + 1;
   const hit = opts.alwaysHit || roll <= bd.chance;
   const damage = hit ? bd.damage + (opts.bonusDamage ?? 0) : 0;
