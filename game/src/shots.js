@@ -29,9 +29,14 @@ function midBattle(state) {
 export function stageShot(state, name, api) {
   midBattle(state);
   if (name === 'cover') {
-    const syl = api.select('archer');
+    // The fun in one frame: Pip + Bram flank the Spitter on two sides.
+    place(state, 'rogue', 8, 5, 24);
+    place(state, 'knight', 9, 4, 27);
     const spitter = state.units.find(u => u.team === 'enemy' && u.x === 9 && u.y === 5);
-    api.preview(syl, spitter);
+    spitter.hp = 12;
+    const pip = api.select('rogue');
+    api.preview(pip, spitter);
+    state.log = ['Bram pins the Spitter from above.', 'Pip slips in from the side — FLANKED!', 'Surround an enemy: +20% hit, +3 damage.'];
     state.cursor = { x: 9, y: 5 };
   } else if (name === 'ability') {
     place(state, 'mage', 7, 5, 17);

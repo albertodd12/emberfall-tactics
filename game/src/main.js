@@ -7,7 +7,7 @@ import { HERO_CLASSES, makeHero, makeEnemy, resetIds } from './units.js';
 import { reachableTiles, pathTo, attackTiles, inRange } from './pathfinding.js';
 import { hitBreakdown, resolveAttack, healUnit, isFlanked } from './combat.js';
 import { planEnemyTurn } from './enemy-ai.js';
-import { drawBackdrop, drawTerrain, drawOverlays } from './render-board.js';
+import { drawBackdrop, drawTerrain, drawOverlays, drawPreviewMarkers } from './render-board.js';
 import { drawUnits } from './render-units.js';
 import { drawTopBar, drawSidePanel, drawTitle, drawEndPanel } from './render-hud.js';
 import { sfx, toggleSound } from './audio.js';
@@ -308,6 +308,7 @@ function frame(now) {
   drawTerrain(ctx, state, now);
   drawOverlays(ctx, state, now);
   drawUnits(ctx, state, now);
+  drawPreviewMarkers(ctx, state);
   drawTopBar(ctx, state);
   drawSidePanel(ctx, state);
   if (state.phase === 'title') drawTitle(ctx, state);

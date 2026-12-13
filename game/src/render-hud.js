@@ -46,14 +46,13 @@ export function drawSidePanel(ctx, state) {
   const foes = state.units.filter(u => u.team === 'enemy' && u.alive).length;
   text(ctx, `Heroes standing ${heroes}/5`, x, 196, 14, COLORS.hero);
   text(ctx, `Enemies left ${foes}`, x + 196, 196, 14, COLORS.enemy);
-  ctx.strokeStyle = COLORS.panelEdge; ctx.beginPath(); ctx.moveTo(x, 208); ctx.lineTo(x + w, 208); ctx.stroke();
-
+  drawSteps(ctx, state, x, 216, w);
   const u = state.selected ?? state.hoverUnit;
-  if (u) drawUnitCard(ctx, state, u, x, 232, w);
-  else text(ctx, 'Click a hero to command them.', x, 250, 16, COLORS.muted);
+  if (u) drawUnitCard(ctx, state, u, x, 268, w);
+  else text(ctx, '👆 Click a hero to command them.', x, 286, 17, '#ffffff');
 
-  if (state.preview) drawPreview(ctx, state, x, 392, w);
-  else drawLegend(ctx, x, 392, w);
+  if (state.preview) drawPreview(ctx, state, x, 424, w);
+  else drawLegend(ctx, x, 424, w);
 
   drawButtons(ctx, state, x, 522, w);
   // combat log
@@ -62,6 +61,24 @@ export function drawSidePanel(ctx, state) {
   state.log.slice(-3).forEach((line, i) =>
     text(ctx, line.slice(0, 52), x, 662 + i * 17, 13, i === 2 ? '#ffffff' : COLORS.muted, 'left', 600));
   text(ctx, 'Tab hero · Arrows cursor · Enter act · E end turn · M sound', 26, 706, 13, COLORS.muted, 'left', 600);
+}
+
+function drawSteps(ctx, state, x, y, w) {
+  const heroes = state.units.filter(u => u.team === 'hero' && u.alive);
+  const cur = state.phase !== 'player' ? 0 : state.preview ? 3
+    : heroes.every(h => h.ap <= 0) ? 4 : state.selected?.team === 'hero' ? 2 : 1;
+  const steps = [['1','PICK','HERO'],['2','BLUE =','MOVE'],['3','RED =','ATTACK'],['4','END','TURN']];
+  const bw = (w - 18) / 4;
+  steps.forEach(([n, a, b], i) => {
+    const bx = x + i * (bw + 6), on = cur === i + 1;
+    ctx.fillStyle = on ? '#8a5a1d' : 'rgba(38,51,76,0.85)';
+    roundRect(ctx, bx, y, bw, 40, 8); ctx.fill();
+    ctx.strokeStyle = on ? COLORS.gold : COLORS.panelEdge; ctx.lineWidth = on ? 3 : 1.5; ctx.stroke();
+    text(ctx, n, bx + 13, y + 27, 19, on ? '#ffffff' : COLORS.muted, 'center', 900);
+    text(ctx, a, bx + 24, y + 17, 10.5, on ? '#ffffff' : COLORS.muted, 'left', 900);
+    text(ctx, b, bx + 24, y + 31, 10.5, on ? COLORS.gold : COLORS.muted, 'left', 900);
+    if (i < 3) text(ctx, '›', bx + bw + 3, y + 27, 16, COLORS.muted, 'center', 900);
+  });
 }
 
 function drawUnitCard(ctx, state, u, x, y, w) {
@@ -90,7 +107,7 @@ function drawUnitCard(ctx, state, u, x, y, w) {
 
 function drawPreview(ctx, state, x, y, w) {
   const p = state.preview;
-  ctx.fillStyle = 'rgba(90,24,20,0.55)'; roundRect(ctx, x - 6, y - 22, w + 12, 118, 10); ctx.fill();
+  ctx.fillStyle = 'rgba(90,24,20,0.55)'; roundRect(ctx, x - 6, y - 22, w + 12, 92 + Math.ceil(p.bd.parts.length / 2) * 18, 10); ctx.fill();
   ctx.strokeStyle = COLORS.enemy; ctx.lineWidth = 2; ctx.stroke();
   text(ctx, `⚔ ${p.attacker.name} → ${p.target.name}`, x, y, 17, '#ffffff', 'left', 900);
   text(ctx, `${p.bd.chance}% HIT`, x + w, y, 24, p.bd.chance >= 70 ? COLORS.good : COLORS.gold, 'right', 900);
@@ -100,20 +117,26 @@ function drawPreview(ctx, state, x, y, w) {
       x + col * (w / 2), y + 24 + row * 18, 13, part.value < 0 ? COLORS.bad : COLORS.good, 'left', 600);
   });
   const rows = Math.ceil(p.bd.parts.length / 2);
-  text(ctx, `Damage ${p.bd.damage}${p.bd.kills ? ' — LETHAL!' : ''}   Counter ${p.bd.counter || 'none'}   Target HP ${p.target.hp}→${Math.max(0, p.target.hp - p.bd.damage)}`,
+  text(ctx, `Damage ${p.bd.damage}${p.bd.kills ? ' LETHAL!' : ''}  Counter ${p.bd.counter || 'none'}  HP ${p.target.hp}→${Math.max(0, p.target.hp - p.bd.damage)}`,
     x, y + 28 + rows * 18, 14, '#ffffff');
+  const verdict = p.bd.kills ? '☠ KILL SHOT — click target to strike!'
+    : p.bd.flanked ? '⚡ FLANKED! +20 hit, +3 dmg — the fun move'
+    : p.bd.chance >= 80 ? '✓ SAFE SHOT — click target to strike'
+    : p.bd.chance >= 55 ? '⚖ RISKY — flank or take high ground first'
+    : '✗ BAD ODDS — reposition before attacking';
+  text(ctx, verdict, x, y + 52 + rows * 18, 14.5, p.bd.kills || p.bd.flanked ? COLORS.gold : COLORS.good, 'left', 900);
 }
 
 function drawLegend(ctx, x, y, w) {
-  text(ctx, 'HOW TO PLAY', x, y, 13, COLORS.gold, 'left', 900);
+  text(ctx, '★ WHERE THE FUN IS', x, y, 14, COLORS.gold, 'left', 900);
   const lines = [
-    '■ Blue tiles: where the hero can move (2 AP)',
-    '■ Red tiles: attack range — click an enemy',
-    'Forest / ruins: +cover.  Hill: +15 hit, +2 dmg',
-    'Flank an enemy on 2 sides: +20 hit, +3 dmg',
-    'Ember shrine heals. Bell tile guards its holder.',
+    'THE FUN: surround an enemy on 2 sides →',
+    'FLANKED = +20% hit and +3 damage. ⚡',
+    'Hill: +15 hit, +2 dmg. Forest: enemy cover.',
+    'Each hero: 2 actions — move, attack, ability.',
+    'Kill the Bell Warden, then ring the bell 🔔',
   ];
-  lines.forEach((l, i) => text(ctx, l, x, y + 24 + i * 20, 13.5, COLORS.muted, 'left', 600));
+  lines.forEach((l, i) => text(ctx, l, x, y + 22 + i * 18, 13.5, COLORS.muted, 'left', 600));
 }
 
 function drawButtons(ctx, state, x, y, w) {

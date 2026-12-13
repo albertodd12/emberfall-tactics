@@ -1,6 +1,6 @@
 // render-board.js — the island battlefield: textured terrain, water, bridge,
 // forest, hills, ruins and the Drowned Bell, with move / range overlays.
-import { BOARD_X, BOARD_Y, COLS, ROWS, TILE_W, TILE_H, COLORS, hashNoise, tileRect } from './config.js';
+import { BOARD_X, BOARD_Y, COLS, ROWS, TILE_W, TILE_H, COLORS, hashNoise, tileRect, tileCenter } from './config.js';
 import { terrainChar } from './maps.js';
 
 export function drawBackdrop(ctx, t) {
@@ -162,5 +162,32 @@ export function drawOverlays(ctx, state, t) {
     const { px, py } = tileRect(state.cursor.x, state.cursor.y);
     ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3;
     ctx.strokeRect(px + 2, py + 2, TILE_W - 4, TILE_H - 4);
+  }
+}
+
+export function drawPreviewMarkers(ctx, state) {
+  if (state.preview) { // big target reticle + flank arrows: the fun, visible
+    const t = state.preview.target, c = tileCenter(t.x, t.y);
+    ctx.strokeStyle = '#ff5a4e'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(c.px, c.py, 30, 0, 7); ctx.stroke();
+    for (const [dx, dy] of [[0,-1],[0,1],[-1,0],[1,0]]) {
+      ctx.beginPath(); ctx.moveTo(c.px + dx * 38, c.py + dy * 38);
+      ctx.lineTo(c.px + dx * 26, c.py + dy * 26); ctx.stroke();
+    }
+    if (state.preview.bd.flanked) {
+      for (const u of state.units.filter(u => u.alive && u.team === 'hero' &&
+          Math.abs(u.x - t.x) + Math.abs(u.y - t.y) === 1)) {
+        const a = tileCenter(u.x, u.y);
+        ctx.strokeStyle = '#f2c14e'; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.moveTo(a.px, a.py - 18); ctx.lineTo(c.px, c.py - 18); ctx.stroke();
+        ctx.fillStyle = '#f2c14e';
+        ctx.beginPath(); ctx.arc(c.px, c.py - 18, 6, 0, 7); ctx.fill();
+      }
+      ctx.fillStyle = '#8a5a1d';
+      roundRect(ctx, c.px - 62, c.py - 62, 124, 26, 8); ctx.fill();
+      ctx.strokeStyle = '#f2c14e'; ctx.lineWidth = 2.5; ctx.stroke();
+      ctx.fillStyle = '#ffffff'; ctx.font = '900 15px system-ui, sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('⚡ FLANKED +20', c.px, c.py - 44);
+    }
   }
 }
