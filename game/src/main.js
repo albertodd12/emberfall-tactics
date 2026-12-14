@@ -24,7 +24,7 @@ const state = {
   reach: null, rangeTiles: null, hoverPath: null, preview: null,
   log: [], floaters: [], projectiles: [], buttons: [], walls: new Set(),
   boat: { key: 'boat', name: 'Boat', x: 5, y: 8, px: 0, py: 0, ap: 1, move: 6, passenger: null }, boatSelected: false,
-  stats: { dealt: 0, taken: 0, kills: 0, misses: 0 }, rng: makeRng(seed),
+  stats: { dealt: 0, taken: 0, kills: 0, misses: 0 }, rng: makeRng(seed), coach: 0, overlay: true, endReason: '',
 };
 
 function log(line) { state.log.push(line); if (state.log.length > 30) state.log.shift(); }
@@ -53,7 +53,7 @@ function startMap(index) {
   state.walls = new Set(); state.boatSelected = false;
   const [bx, by] = state.map.boat ?? [5, 8];
   state.boat = { key: 'boat', name: 'Boat', x: bx, y: by, px: 0, py: 0, ap: 1, move: 6, passenger: null };
-  state.stats = { dealt: 0, taken: 0, kills: 0, misses: 0 };
+  state.stats = { dealt: 0, taken: 0, kills: 0, misses: 0 }; state.coach = 0; state.endReason = '';
   state.log = [`${state.map.title} — ${state.map.objective}.`];
   snapPixels();
   selectUnit(state.units.find(u => u.key === 'defender'));
@@ -76,10 +76,25 @@ function checkEnd() {
   const heroes = state.units.filter(u => u.team === 'hero' && u.alive);
   const wardenDead = !state.units.some(u => u.key === 'warden' && u.alive);
   const bellHeld = heroes.some(u => terrainChar(state.map, u.x, u.y) === 'B');
-  if (!heroes.length) { state.phase = 'lost'; log('The heroes have fallen.'); return true; }
+  if (!heroes.length) { state.phase = 'lost'; state.endReason = 'LINE BROKEN — all heroes fallen'; log('The heroes have fallen.'); return true; }
   if (!foes.length || (wardenDead && bellHeld)) {
-    state.phase = 'won'; sfx.bell(); log('The Drowned Bell rings over Emberfall!');
+    state.phase = 'won'; state.endReason = 'RIVER HELD — objective complete'; sfx.bell(); log('The Drowned Bell rings over Emberfall!');
     return true;
+  }
+  if (state.turn >= 25) { // sudden death: first side to lose a unit from here loses
+    const heroDown = state.units.some(u => u.team === 'hero' && !u.alive);
+    const foeDown = state.units.some(u => u.team === 'enemy' && !u.alive);
+    if (heroDown !== foeDown) {
+      state.phase = foeDown ? 'won' : 'lost';
+      state.endReason = 'SUDDEN DEATH — first defeat decides';
+      log(state.endReason); return true;
+    }
+  }
+  if (state.turn > 30) { // turn cap: higher remaining HP% wins, no draws
+    const pct = t => { const us = state.units.filter(u => u.team === t); return us.reduce((a,u)=>a+Math.max(0,u.hp),0) / us.reduce((a,u)=>a+u.maxHp,0); };
+    state.phase = pct('hero') >= pct('enemy') ? 'won' : 'lost';
+    state.endReason = `TURN CAP 30 — HP ${Math.round(pct('hero')*100)}% vs ${Math.round(pct('enemy')*100)}%`;
+    log(state.endReason); return true;
   }
   return false;
 }
@@ -106,7 +121,7 @@ function applyHit(attacker, target, result) {
 
 function heroAttack(hero, target, opts = {}) {
   if (hero.ap <= 0) return;
-  hero.ap--; state.preview = null;
+  hero.ap--; state.preview = null; if (state.coach < 3) state.coach = 3;
   const result = resolveAttack(state, hero, target, opts);
   applyHit(hero, target, result);
   if (target.alive && result.breakdown.counter > 0 && hero.alive) {
@@ -257,7 +272,7 @@ function handleTile(tile) {
       selectUnit(p); checkEnd(); return;
     }
     if (boat.ap > 0 && state.reach?.dist.has(tile.x + ',' + tile.y)) {
-      boat.x = tile.x; boat.y = tile.y; boat.ap = 0; // one sail per turn
+      boat.x = tile.x; boat.y = tile.y; boat.ap = 0; if (state.coach < 2) state.coach = 2; // one sail per turn
       if (boat.passenger) { boat.passenger.x = tile.x; boat.passenger.y = tile.y; }
       sfx.move(); log('The boat sails the river (once per turn). Click a bank tile to land.');
       selectBoat(); return;
@@ -269,7 +284,7 @@ function handleTile(tile) {
     heroAttack(hero, clicked); return;
   }
   if (hero && hero.ap > 0 && state.reach?.dist.has(tile.x + ',' + tile.y)) {
-    hero.x = tile.x; hero.y = tile.y; hero.ap--; sfx.move();
+    hero.x = tile.x; hero.y = tile.y; hero.ap--; if (state.coach < 1) state.coach = 1; sfx.move();
     log(`${hero.name} moves to ${terrainChar(state.map, tile.x, tile.y) === 'B' ? 'the Drowned Bell' : 'a new position'} (${hero.ap} AP left).`);
     if (!checkEnd()) refreshSelection();
     return;
@@ -310,6 +325,8 @@ canvas.addEventListener('pointermove', ev => {
 });
 window.addEventListener('keydown', ev => {
   const k = ev.key.toLowerCase();
+  if (k === 'r') { state.overlay = !state.overlay; log(`Range overlay ${state.overlay ? 'ON' : 'OFF'} (R).`); return; }
+  if (k === 'g') { state.coach = 3; return; }
   if (k === 'm') { log(toggleSound() ? 'Sound on.' : 'Sound off.'); return; }
   if (state.phase === 'title' && (k === 'enter' || k === ' ')) { startMap(0); return; }
   if (state.phase !== 'player') return;
@@ -364,7 +381,7 @@ function frame(now) {
   drawTerrain(ctx, state, now);
   drawWalls(ctx, state);
   drawBoat(ctx, state, now);
-  drawOverlays(ctx, state, now);
+  if (state.overlay) drawOverlays(ctx, state, now);
   drawUnits(ctx, state, now);
   drawPreviewMarkers(ctx, state);
   drawTopBar(ctx, state);

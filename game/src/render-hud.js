@@ -19,9 +19,10 @@ export function drawTopBar(ctx, state) {
   panel(ctx, 14, 10, VIEW_W - 28, 80);
   text(ctx, 'EMBERFALL TACTICS', 30, 40, 25, COLORS.gold, 'left', 900);
   text(ctx, state.map.title, 30, 64, 14, COLORS.muted);
-  text(ctx, `TURN ${state.turn}`, 352, 40, 21, '#ffffff', 'left', 900);
+  text(ctx, `TURN ${state.turn}/30`, 352, 40, 21, '#ffffff', 'left', 900);
   text(ctx, state.phase === 'player' ? 'YOUR MOVE' : state.phase === 'enemy' ? 'ENEMY PHASE' : '',
-    352, 64, 14, state.phase === 'player' ? COLORS.hero : COLORS.enemy, 'left', 900);
+    352, 64, 13, state.phase === 'player' ? COLORS.hero : COLORS.enemy, 'left', 900);
+  text(ctx, state.turn >= 25 ? '⚠ SUDDEN DEATH ACTIVE' : `SUDDEN DEATH IN ${25 - state.turn} · BOAT ${state.boat.ap}/1`, 352, 82, 11, state.turn >= 25 ? '#ff5a4e' : COLORS.gold, 'left', 900);
   // turn-order ribbon: speed order, heroes blue, enemies red, active ringed
   text(ctx, 'TURN ORDER →', 500, 32, 12, COLORS.muted, 'left', 900);
   const order = turnOrder(state.units);
@@ -49,12 +50,18 @@ export function drawSidePanel(ctx, state) {
   ctx.fillStyle='#0d1524'; roundRect(ctx,x,202,w,8,4); ctx.fill();
   ctx.fillStyle=COLORS.gold; roundRect(ctx,x,202,w*Math.max(0,1-foes/7),8,4); ctx.fill();
   drawSteps(ctx, state, x, 216, w);
+  if (state.coach < 3 && state.phase === 'player') {
+    const coachLines = ['STEP 1/3 — Move a hero (blue). Hold the river!', 'STEP 2/3 — Sail the boat below: flank 1x/turn!', 'STEP 3/3 — Attack a flanked foe: kill-shot!'];
+    ctx.fillStyle = 'rgba(138,90,29,0.92)'; roundRect(ctx, x, 260, w, 30, 8); ctx.fill();
+    text(ctx, coachLines[state.coach] + '  [G skip]', x + w/2, 280, 13.5, '#ffffff', 'center', 900);
+  }
   const u = state.selected ?? state.hoverUnit;
-  if (u) drawUnitCard(ctx, state, u, x, 268, w);
+  if (u) drawUnitCard(ctx, state, u, x, state.coach < 3 && state.phase === 'player' ? 304 : 268, w);
   else text(ctx, '👆 Click a hero to command them.', x, 286, 17, '#ffffff');
 
-  if (state.preview) drawPreview(ctx, state, x, 424, w);
-  else drawLegend(ctx, x, 424, w);
+  const py = state.coach < 3 && state.phase === 'player' ? 452 : 424;
+  if (state.preview) drawPreview(ctx, state, x, py, w);
+  else drawLegend(ctx, x, py, w);
 
   drawButtons(ctx, state, x, 522, w);
   // combat log
@@ -198,7 +205,7 @@ export function drawEndPanel(ctx, state) {
   ctx.fillStyle = 'rgba(6,10,18,0.66)'; ctx.fillRect(0, 0, VIEW_W, 720);
   panel(ctx, 340, 130, 600, 450);
   text(ctx, won ? '🔔 THE BELL RINGS!' : 'THE EMBERS FADE', 640, 204, 42, won ? COLORS.gold : COLORS.bad, 'center', 900);
-  text(ctx, won ? state.map.objective + ' — complete.' : 'Your heroes have fallen. The bell stays silent.',
+  text(ctx, state.endReason || (won ? state.map.objective + ' — complete.' : 'Your heroes have fallen.'),
     640, 240, 16, COLORS.muted, 'center', 600);
   const heroes = state.units.filter(u => u.team === 'hero');
   const alive = heroes.filter(u => u.alive).length;

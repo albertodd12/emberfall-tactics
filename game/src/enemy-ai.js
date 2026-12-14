@@ -17,6 +17,13 @@ export function planEnemyTurn(state, enemy) {
     const ghost = { ...enemy, x: spot.x, y: spot.y };
     const terrain = terrainAt(state.map, spot.x, spot.y);
     let score = (terrain?.cover ?? 0) * 0.35 + (terrain?.height ?? 0) * 14;
+    // v6: use BOTH bridges — bonus for bridge tiles and for crossing the river,
+    // split by enemy id so the horde does not funnel through one bridge.
+    const ch = state.map.grid[spot.y]?.[spot.x];
+    if (ch === '=') score += 26;
+    if (spot.x <= 4) score += 18; // crossed to hero bank
+    const bridgeRow = (enemy.id % 2 === 0) ? 1 : 4;
+    if (spot.x >= 5 && spot.x <= 6) score -= Math.abs(spot.y - bridgeRow) * 7;
     if (isFlanked(state.units, ghost, 'hero')) score -= 30;
     for (const hero of heroes) {
       if (!inRange(ghost, hero)) continue;

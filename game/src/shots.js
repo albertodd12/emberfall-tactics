@@ -54,7 +54,7 @@ export function stageShot(state, name, api) {
     state.log.push('Vex rides the boat below — land and flank!');
     state.cursor = { x: 6, y: 7 };
   } else if (name === 'enemy') {
-    state.phase = 'enemy';
+    state.phase = 'enemy'; state.coach = 3;
     state.reach = null; state.rangeTiles = null; state.preview = null;
     const brute = state.units.find(u => u.key === 'brute');
     brute.x = 6; brute.y = 4;
@@ -71,7 +71,7 @@ export function stageShot(state, name, api) {
     place(state, 'fighter', 10, 1, 19);
     place(state, 'assassin', 9, 3, 21);
     place(state, 'spear', 7, 7, 27);
-    state.turn = 7;
+    state.turn = 7; state.coach = 3; state.endReason = 'RIVER HELD — objective complete';
     state.stats = { dealt: 148, taken: 41, kills: 7, misses: 3 };
     state.phase = 'won';
     state.log.push('Pip rings the Bell — Vex\'s boat flank won it!');
